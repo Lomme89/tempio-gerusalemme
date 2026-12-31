@@ -1,0 +1,22 @@
+# Stato al 31 dicembre 2026
+
+Sito: https://lomme89.github.io/tempio-gerusalemme/ (si aggiorna a ogni push su `main`).
+
+## Fatto
+- Occlusione ambientale e luce rimbalzata, occhi, shader dei capelli, ciocche sotto il velo.
+- `uomo_a` con capelli e barba di Tuftwork, 7,5 ms con 10 persone vicine (`scripts/costo-folla.mjs`).
+- Pannello: pianta a tutta larghezza, numeri uguali su pianta ed elenco.
+
+## Da fare
+1. Capelli e barba di Tuftwork per gli altri uomini, più lunga per anziano e sacerdoti.
+2. Attaccatura sulla fronte di `uomo_a`: ancora un po' netta.
+3. Stoffa strappata sulla spalla di `donna_a`, vicino alla giara; ombre a blocchi da vicinissimo.
+4. Da ricontrollare dopo i capelli: notte, `?leggero`, stabilità in movimento (`scripts/prova-moto.mjs`). Mai provato su un telefono vero.
+5. Chiedere agli autori di Tuftwork (plugin GPL) la licenza delle acconciature prodotte.
+
+## Tuftwork: come si ripete
+I passi 1-6 in `tools/blender/tuftwork/` sono quelli usati dal vivo su `uomo_a`: misure del viso e nomi sono scritti dentro, da adattare a ogni testa.
+- Il passo 1 vuole la figura già importata nella scena "Capelli prima e dopo".
+- Con Blender in italiano va spento `use_translate_new_dataname` durante il caricamento dei preset (lo fanno i passi 2 e 3).
+- Il passo 5 scrive anche una prima `barba.png`: il passo 6 va eseguito dopo.
+- Se esiste `asset/capelli/<figura>.npz`, `persone.py` lo usa da solo. Poi: `comprimi-modelli`, `comprimi-texture`, `impostori.mjs - persone`.
