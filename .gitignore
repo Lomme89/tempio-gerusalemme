@@ -1,0 +1,6 @@
+node_modules/
+dist/
+riferimenti/
+asset/prove/
+*.blend1
+.claude/

@@ -1,0 +1,264 @@
+import './stile.css';
+import * as THREE from 'three';
+import './luce.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { Resa, FERMI } from './resa.js';
+import { Colore } from './colore.js';
+import { CENTRI, creaFiamme, riflettiSala } from './sala.js';
+import { creaSonde } from './sonde.js';
+import { creaSuolo } from './suolo.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { creaLontananze } from './lontananze.js';
+import { caricaTerreno, creaTerreno, quota, campiona } from './terreno.js';
+import { creaAcque } from './acque.js';
+import { creaTempio, suoloTempio, ostacoli, PODIO } from './tempio.js';
+import { creaCitta } from './citta.js';
+import { creaPersone } from './persone.js';
+import { Camminata, creaMuri } from './piedi.js';
+import { suStrada } from './abitato.js';
+import { creaQuote } from './quote.js';
+import { creaArredi, disponi, NOMI } from './arredi.js';
+import { anticipa } from './modelli.js';
+import { creaFumo } from './fumo.js';
+import { aggiornaSchiere, perCompilare, tutteInOmbra, tutte as schiere, rifai } from './schiera.js';
+import { ktx, avviaFlusso, bozzePronte, collegaFlusso, apriFlusso, statoFlusso } from './flusso.js';
+import { preparaAtlanti } from './impostori.js';
+import { M } from './materiali.js';
+import { CUBITO as C, GRANDE_CORTILE as GC, Y_GRANDE_CORTILE as YG } from './geo.js';
+import { suScala } from './scalinate.js';
+import { LUOGHI, RACCONTI } from './luoghi.js';
+import { creaUI } from './ui.js';
+import { vicine } from './strade.js';
+
+const $ = s => document.querySelector(s); document.body.classList.toggle('con-pianta', !matchMedia('(max-width: 860px)').matches); // prima di misurare la scena
+// Attesa: le mura si tracciano man mano che la città si carica; ogni passo lascia al browser il tempo di disegnarlo
+const avanza = (quota, testo) => { document.querySelectorAll('.plastico svg').forEach((e, i, l) => { const su = i / (l.length - 1) <= quota + .001; if (su && !e.classList.contains('su')) { e.style.transitionDelay = `${Math.max(0, i - (avanza.n ?? 0)) * .28}s`; e.classList.add('su'); avanza.n0 = i + 1; } }); avanza.n = avanza.n0; if (quota >= 1) document.querySelector('.plastico')?.classList.add('mura'); $('#carico-testo').textContent = testo; return new Promise(r => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 120); }); };
+addEventListener('error', e => { if ($('#carico') && !window.app) $('#carico-testo').textContent = 'La città non si è caricata. Ricarica la pagina; se succede ancora, aggiorna il browser o la scheda grafica.'; }); addEventListener('unhandledrejection', () => dispatchEvent(new Event('error')));
+const parametri = new URLSearchParams(location.search), leggero = parametri.has('leggero');
+// ?senza=colore,fiamme,riflessi spegne i singoli effetti, per confrontarli
+const senza = new Set((parametri.get('senza') ?? '').split(','));
+const area = $('#scena'), LW = () => area.clientWidth, LH = () => area.clientHeight;
+const scena = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, LW() / LH(), .3, 9000);
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+// Tetto di 2,6 milioni di pixel: su schermi grandi il costo resta quello di una finestra media
+const densita = () => Math.min(devicePixelRatio, 1.5, Math.sqrt(2.6e6 / (LW() * LH()))); renderer.setPixelRatio(densita()); renderer.setSize(LW(), LH());
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+renderer.toneMapping = THREE.AgXToneMapping; renderer.localClippingEnabled = true;
+$('#scena').append(renderer.domElement);
+const etich = new CSS2DRenderer(); etich.setSize(LW(), LH()); etich.domElement.className = 'strato'; etich.domElement.style.pointerEvents = 'none'; $('#scena').append(etich.domElement);
+const orbita = new OrbitControls(camera, renderer.domElement);
+Object.assign(orbita, { enableDamping: true, dampingFactor: .08, maxPolarAngle: 1.53, minDistance: 3, maxDistance: 2200, zoomToCursor: true });
+
+// ---- Luce: sole alla latitudine di Gerusalemme (31,8° N), giornata di autunno (inaugurazione nel mese di etanim)
+const cielo = new Sky(); cielo.material.fragmentShader = cielo.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'texColor = mix( texColor, vec3( dot( texColor, vec3( .3, .5, .2 ) ) ) * vec3( 1.03, 1., .95 ), grigio ); gl_FragColor = vec4( min( texColor * .40, vec3( 40. ) ), 1.0 );').replace('uniform float showSunDisc;', 'uniform float showSunDisc, grigio;'); cielo.material.uniforms.grigio = { value: 0 }; // rapporto cielo/sole realistico
+ cielo.scale.setScalar(8000); scena.add(cielo);
+Object.entries({ rayleigh: 1.1, mieCoefficient: .0045, mieDirectionalG: .8, cloudCoverage: .27, cloudDensity: .5 }).forEach(([k, v]) => (cielo.material.uniforms[k].value = v));
+const sole = new THREE.DirectionalLight(0xffffff, 4);
+sole.castShadow = true; sole.shadow.mapSize.setScalar(leggero ? 2048 : 4096); scena.add(sole, sole.target);
+// Seconda mappa d'ombra, fissa: tutta la città e i dintorni. Si ridisegna solo se cambia l'ora o ciò che si vede
+const soleLontano = new THREE.DirectionalLight(0x000000, 0), cieca = new THREE.PerspectiveCamera(1, 1, .1, 1); let lontanaVecchia = 0;
+{ const o = soleLontano.shadow, c = o.camera, R = 1350; soleLontano.castShadow = true; o.mapSize.setScalar(leggero ? 2048 : 4096); o.autoUpdate = false; c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; c.far = 6000; const t = 2 * R / o.mapSize.x; o.normalBias = t * 1.1; o.bias = -(.05 + t * .5) / 5999; soleLontano.target.position.set(120, -30, 300); scena.add(soleLontano, soleLontano.target); cieca.position.y = 60000; cieca.lookAt(0, 90000, 1); cieca.updateMatrixWorld(); }
+function ombraLontana() {
+  lontanaVecchia = 0; soleLontano.position.copy(soleLontano.target.position).addScaledVector(dirSole, 3000); soleLontano.updateMatrixWorld(); soleLontano.target.updateMatrixWorld();
+  tutteInOmbra(); soleLontano.shadow.needsUpdate = true; sole.shadow.autoUpdate = false; renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(bersaglio); renderer.render(scena, cieca); renderer.setRenderTarget(null);
+  sole.shadow.autoUpdate = true; renderer.shadowMap.needsUpdate = true; ferma = 0;
+}
+// Il cielo senza sole né nuvole, in piccolo: dà il colore alla foschia in ogni direzione
+const scenaAria = new THREE.Scene(), cuboAria = new THREE.WebGLCubeRenderTarget(64, { type: THREE.HalfFloatType }), occhioAria = new THREE.CubeCamera(.1, 9000, cuboAria); let valle = 0; scenaAria.add(cielo.clone());
+// Per la luce ambiente: il cielo senza disco solare, più il terreno illuminato che rimanda luce calda dal basso
+const scenaEnv = new THREE.Scene(), terraEnv = new THREE.Mesh(new THREE.CircleGeometry(8000, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial()); terraEnv.position.y = -30; scenaEnv.add(cielo.clone(), terraEnv);
+const pmrem = new THREE.PMREMGenerator(renderer), dirSole = new THREE.Vector3(); let envCielo, ombraVecchia = '', espGiorno = 1, resa = null, luceOra = [1, 0], fumo, sonde, ferma = 0; const soleBase = new THREE.Vector3();
+function impostaOra(h) {
+  const H = (h - 12) * 15 * Math.PI / 180, la = 31.78 * Math.PI / 180, de = -4 * Math.PI / 180;
+  const alt = Math.asin(Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(H));
+  dirSole.set(-Math.cos(de) * Math.sin(H), Math.sin(alt), Math.sin(la) * Math.cos(de) * Math.cos(H) - Math.cos(la) * Math.sin(de)).normalize();
+  const basso = 1 - THREE.MathUtils.smoothstep(alt, .02, .55), giorno = THREE.MathUtils.smoothstep(alt, -.04, .12);
+  sole.color.setRGB(1, .955 - .25 * basso, .87 - .46 * basso); sole.intensity = 8.5 * giorno * (1 - .35 * basso);
+  cielo.material.uniforms.sunPosition.value.copy(dirSole); cielo.material.uniforms.rayleigh.value = 1.1 + 1.3 * basso;
+  luceOra = [giorno, basso]; espGiorno = .66 + 1.3 * (1 - giorno) + .25 * basso;
+  terraEnv.material.color.setRGB(.33, .27, .19).multiply(sole.color).multiplyScalar(sole.intensity * Math.max(0, Math.sin(alt)) / Math.PI + .06);
+  { const u = cielo.material.uniforms, nubi = u.cloudCoverage.value; u.showSunDisc.value = 0; u.cloudCoverage.value = 0; u.grigio.value = .12; occhioAria.update(renderer, scenaAria); u.cloudCoverage.value = nubi; valle = h < 12 ? THREE.MathUtils.smoothstep(basso, .15, .9) * giorno : 0; if (resa) resa.mix.uniforms.valle.value = valle; }
+  cielo.material.uniforms.showSunDisc.value = 0; cielo.material.uniforms.grigio.value = .45; envCielo?.dispose(); envCielo = pmrem.fromScene(scenaEnv, 0, .1, 9000); cielo.material.uniforms.showSunDisc.value = 1; cielo.material.uniforms.grigio.value = 0;
+  scena.environment = envCielo.texture; scena.environmentIntensity = 1; fumo?.luce.copy(sole.color).multiplyScalar(sole.intensity * .13).addScalar(.06); sonde?.avvia(); ferma = 0; lontanaVecchia = performance.now();
+  $('#ora-testo').textContent = `${Math.floor(h)}:${String(Math.floor((h % 1) * 60 / 5) * 5).padStart(2, '0')}`; ombraVecchia = '';
+}
+// Una sola mappa d'ombra che segue lo sguardo: fitta da vicino, ampia da lontano
+function aggiornaOmbra(centro, dist) {
+  const r = Math.min(900, Math.max(28, Math.pow(2, Math.ceil(Math.log2(dist * .95) * 2) / 2))), q = r / 12;
+  const c = [centro.x, centro.y, centro.z].map(v => Math.round(v / q) * q), k = [r, ...c].join();
+  if (k === ombraVecchia) return; ombraVecchia = k;
+  const s = sole.shadow.camera; s.left = s.bottom = -r; s.right = s.top = r; s.near = 1; s.far = 2600; s.updateProjectionMatrix();
+  const texel = 2 * r / sole.shadow.mapSize.x; sole.shadow.normalBias = texel * 1.1; sole.shadow.bias = -(.004 + texel * .35) / 2599; // in metri: l'ombra resta attaccata alla base
+  sole.target.position.set(...c); sole.position.copy(sole.target.position).addScaledVector(dirSole, 1300); soleBase.copy(sole.position); ferma = 0; sole.target.updateMatrixWorld();
+  renderer.shadowMap.needsUpdate = true;
+}
+
+// ---- Costruzione
+avviaFlusso(renderer, { leggero, suCambio: () => { ferma = 0; } }); preparaAtlanti(ktx); anticipa([...['anziano', 'bambina', 'bambino', 'donna_a', 'donna_b', 'donna_c', 'sacerdote_1', 'sacerdote_2', 'seduto', 'uomo_a', 'uomo_b', 'uomo_c'].map(n => 'persone/' + n), ...NOMI.map(n => 'arredi/' + n)]); await avanza(.4, 'Rilevo le valli'); await caricaTerreno(); impostaOra(7.6);
+await avanza(.8, 'Preparo le case');
+const [tempio, citta] = await Promise.all([creaTempio(), creaCitta()]), terreno = creaTerreno(), suoli = [terreno], acque = await creaAcque(campiona, tempio.gruppo); terreno.add(acque.sponda); citta.gruppo.add(acque.pietre); citta.minori.push(acque.pietre); terreno.updateMatrixWorld(true); citta.gruppo.updateMatrixWorld(true);
+terreno.traverse(o => { if (o.isMesh && o !== terreno) suoli.push(o); }); citta.gruppo.traverse(o => { if (o.isMesh && [M.selciato, M.battuto, M.lastre].includes(o.material)) suoli.push(o); });
+await avanza(1, 'Alzo le mura');
+const quote = creaQuote(suoli.filter(o => o.isMesh)), aTerra = (x, z) => quote(x, z, citta.posti.terra(x, z) + .8) ?? citta.posti.terra(x, z), persone = await creaPersone(citta.vie, quote, citta.posti.case_, citta.posti.piazze);
+const arredi = await creaArredi(disponi({ ...citta.posti, terra: aTerra, pascoli: [[262, 250, 26], [285, 60, 18], [150, 640, 16], [-95, 300, 20], [330, 420, 22], [110, 900, 14]], YG: YG + .1, corte: { sedili: citta.posti.sedili, gruppi: persone.userData.elenco.filter(p => p.y > YG - .5 && p.y < YG + .5) } }));
+scena.add(terreno, tempio.gruppo, citta.gruppo, persone, arredi); if (!senza.has('lontananze')) scena.add(await creaLontananze());
+fumo = creaFumo(new THREE.Vector3(96.6 * C, 9.6 * C, 0)); const suoloVivo = creaSuolo(); scena.add(suoloVivo.gruppo);
+await avanza(1, 'Chiamo gli abitanti');
+await bozzePronte(); collegaFlusso(scena, camera);
+// L'oro interno riflette la sala, non il cielo
+function ambienteInterno() {
+  const oro = [M.oro, M.intaglio, M.oroC, M.intaglioC, M.oroV];
+  const scatta = p => { const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cu = new THREE.CubeCamera(.1, 60, rt); cu.position.copy(p); renderer.shadowMap.needsUpdate = true; cu.update(renderer, scena); const t = pmrem.fromCubemap(rt.texture).texture; rt.dispose(); return t; };
+  const era = tempio.gruppo.visible, tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; tempio.spaccato(false); 
+  for (const m of oro) m.envMapIntensity = .5;
+  if (senza.has('riflessi')) { const env = scatta(CENTRI[0]); for (const m of oro) { m.envMap = env; m.envMapIntensity = 1; m.needsUpdate = true; } }
+  else for (let i = 0; i < 2; i++) { const [a, b] = CENTRI.map(scatta); riflettiSala(oro, a, b); for (const m of oro) m.envMapIntensity = 1; } // due giri: l'oro riflette oro che riflette oro
+  renderer.toneMapping = tm; tempio.gruppo.visible = era;
+}
+// Le sonde guardano il tempio e il terreno, non case e ulivi; l'ombra per quel lotto copre tutto il cortile
+const fiammelle = senza.has('fiamme') ? null : creaFiamme(renderer, scena, tempio);
+let primaSonde; const minuti = []; scena.traverse(o => { if (o.isMesh && !citta.gruppo.getObjectById(o.id) && (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1) > 25000 && !/pietra|intagli|lastri/.test(o.material.name) && !(o.material.name === 'terra' && o.geometry.index.count < 2e5)) minuti.push(o); });
+// Alla luce indiretta bastano le masse: pietra del tempio, pavimenti, interni, terreno
+tempio.gruppo.traverse(o => { if (o.isMesh && !minuti.includes(o) && /^(cedro|rame|mura|tetto|buio|telo|pane|acqua|brace|ramo|ciottoli)$/.test(o.name)) minuti.push(o); }); citta.gruppo.children[0].traverse(o => { if (o.isMesh && o.name !== 'lastre') minuti.push(o); });
+sonde = creaSonde(renderer, scena, () => {
+  const s = sole.shadow.camera; primaSonde = [s.right, sole.position.clone(), sole.target.position.clone(), [sole.shadow.normalBias, sole.shadow.bias], tempio.stato?.spaccato];
+  for (const m of citta.minori) m.visible = false; for (const m of minuti) m.visible = false;
+  persone.visible = arredi.visible = suoloVivo.gruppo.visible = false; cielo.material.uniforms.showSunDisc.value = 0; cielo.material.uniforms.grigio.value = .45;
+  s.left = s.bottom = -110; s.right = s.top = 110; s.updateProjectionMatrix(); sole.shadow.normalBias = .06; sole.shadow.bias = -.02 / 2599; sole.target.position.set(20, 5, 0); sole.position.set(20, 5, 0).addScaledVector(dirSole, 1300);
+}, () => {
+  const s = sole.shadow.camera, [r, p, t, nb] = primaSonde; s.left = s.bottom = -r; s.right = s.top = r; s.updateProjectionMatrix(); sole.position.copy(p); sole.target.position.copy(t); [sole.shadow.normalBias, sole.shadow.bias] = nb; sole.updateMatrixWorld(); sole.target.updateMatrixWorld();
+  for (const m of citta.minori) m.visible = true; for (const m of minuti) m.visible = true;
+  citta.case.visible = $('#case').getAttribute('aria-pressed') === 'true'; persone.visible = suoloVivo.gruppo.visible = true; arredi.visible = citta.case.visible; cielo.material.uniforms.showSunDisc.value = 1; cielo.material.uniforms.grigio.value = 0; renderer.shadowMap.needsUpdate = true;
+});
+// Tutti gli shader insieme e nello stato definitivo (sonde già presenti): il driver li compila in parallelo
+const bersaglio = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); aggiornaOmbra(new THREE.Vector3(), 60);
+await avanza(1.01, 'Accendo la luce del mattino');
+perCompilare(true); renderer.setRenderTarget(bersaglio); await renderer.compileAsync(scena, camera); perCompilare(false); ambienteInterno(); perCompilare(true); renderer.setRenderTarget(bersaglio); await renderer.compileAsync(scena, camera); renderer.setRenderTarget(null); perCompilare(false);
+if (!parametri.has("nosonde")) sonde.avvia();
+
+// ---- Post-produzione
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
+resa = new Resa(scena, camera, fumo.punti, leggero); resa.mix.uniforms.sole.value = dirSole; resa.conNubi(cielo.material.uniforms); resa.conAcqua(acque.acqua, acque.mat, () => true); if (leggero) acque.mat.defines.PASSI = 0; resa.tempo = !senza.has('tempo'); if (senza.has('contatto')) resa.mix.uniforms.contatto.value = 0; if (senza.has('occlusione')) resa.mix.uniforms.usaAo.value = 0; if (senza.has('nuvole')) resa.mix.uniforms.nubi.value = 0; resa.mix.uniforms.cieloAria.value = cuboAria.texture; resa.mix.uniforms.valle.value = valle; if (senza.has('aria')) resa.mix.uniforms.foschia.value = .3;
+composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(LW(), LH());
+composer.addPass(resa);
+const colore = senza.has('colore') ? null : new Colore(); let sala = 0; if (colore) composer.addPass(colore); else composer.addPass(new UnrealBloomPass(new THREE.Vector2(LW(), LH()), .05, .4, 6)); if (!colore) composer.addPass(new OutputPass());
+
+// ---- Etichette
+let scelto = null, conEtichette = true;
+for (const l of LUOGHI) {
+  l.pos = new THREE.Vector3(l.p[0], l.p[1] + (l.p[3] ? quota(l.p[0], l.p[2]) : 0), l.p[2]);
+  const e = document.createElement('div'); e.className = 'et'; e.append(l.nome);
+  e.addEventListener('pointerdown', ev => { ev.stopPropagation(); apri(l); });
+  l.et = new CSS2DObject(e); l.et.center.set(.5, 1.35); l.et.position.copy(l.pos); l.et.userData.el = e; scena.add(l.et);
+}
+const v = new THREE.Vector3();
+function aggiornaEtichette() { // mostra le più pertinenti senza sovrapporle
+  const d0 = camera.position.length(), presi = [], sch = $('#scheda'), bordo = area.getBoundingClientRect(), rs = sch.hidden ? null : sch.getBoundingClientRect(), w = LW(), h = LH();
+  const ord = LUOGHI.map(l => ({ l, d: camera.position.distanceTo(l.pos) })).sort((a, b) => (b.l === scelto) - (a.l === scelto) || a.d - b.d);
+  for (const { l, d } of ord) {
+    let ok = conEtichette && !cammina && (l.g === 'Tempio' ? d0 < 210 && d > 4 : d > 12 && d < 1500 && d0 > 120);
+    if (l === scelto) ok = !cammina;
+    if (ok) { v.copy(l.pos).project(camera); const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, b = l.nome.length * 3.9 + 14; ok = v.z < 1 && x > b && x < w - b && y > 34 && y < h - 84 && !(rs && x + b > rs.left - bordo.left && x - b < rs.right - bordo.left && y > rs.top && y - 40 < rs.bottom) && Math.abs(v.y) < 1 && !presi.some(p => Math.abs(p[0] - x) < b + p[2] && Math.abs(p[1] - y) < 34); if (ok) presi.push([x, y, b]); }
+    l.et.visible = ok; l.et.userData.el.classList.toggle('scelta', l === scelto);
+  }
+}
+
+// ---- Volo della camera
+let volo = null;
+const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function vola(pos, mira, sec = 2.2) {
+  if (cammina) esciPiedi();
+  const minY = quota(pos.x, pos.z) + 3; if (pos.y < minY && pos.length() > 90) pos.y = minY;
+  volo = { a: camera.position.clone(), b: pos, c: orbita.target.clone(), d: mira, t: 0, s: calmo ? .01 : sec, alza: Math.min(120, camera.position.distanceTo(pos) * .12) };
+}
+const VISTE = {
+  tempio: () => { spaccato(false); vola(new THREE.Vector3(92, 27, 58), new THREE.Vector3(14, 5, 3)); },
+  interno: () => { spaccato(false); vola(new THREE.Vector3(12.6, 5.6, 1.6), new THREE.Vector3(-6, 6.0, -.2)); },
+  citta: () => { spaccato(false); vola(new THREE.Vector3(430, 270, 860), new THREE.Vector3(30, -35, 250)); },
+  ulivi: () => { spaccato(false); $('#ora').value = 8.5; impostaOra(8.5); vola(new THREE.Vector3(640, quota(640, 60) + 22, 60), new THREE.Vector3(40, -10, 110)); },
+};
+document.querySelectorAll('[data-vista]').forEach(b => (b.onclick = () => { chiudi(); VISTE[b.dataset.vista](); }));
+
+// ---- Comandi
+const premi = (id, f) => { const b = $(id); b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); f(on); }; };
+function spaccato(on) { $('#spaccato').setAttribute('aria-pressed', on); tempio.spaccato(on); renderer.shadowMap.needsUpdate = true; ferma = 0; }
+premi('#spaccato', on => { spaccato(on); if (on) vola(new THREE.Vector3(8, 17, 52), new THREE.Vector3(1, 7.5, 0)); });
+premi('#atrio', on => { tempio.atrio(on); sonde.avvia(); ferma = 0; renderer.shadowMap.needsUpdate = true; });
+premi('#etichette', on => (conEtichette = on));
+premi('#case', on => { citta.case.visible = on; ferma = 0; renderer.shadowMap.needsUpdate = true; });
+$('#ora').oninput = e => impostaOra(+e.target.value);
+
+// ---- Pianta, scheda, racconti (src/ui.js)
+const ui = creaUI({ LUOGHI, RACCONTI, vie: citta.vie, case_: citta.posti.case_, vicine, su: { apri: l => apri(l), racconta: (r, i) => racconta(r, i), chiudi: () => chiudi(), piedi: () => entraPiedi() } });
+let linea = null; const matVia = new THREE.MeshBasicMaterial({ color: new THREE.Color(.62, .012, .045), transparent: true, opacity: .92, depthTest: true });
+function togliVia() { if (linea) { scena.remove(linea); linea.geometry.dispose(); linea = null; } }
+function chiudi() { scelto = null; togliVia(); ui.stato(null); }
+function apri(l, racconto) {
+  scelto = l; if (!racconto) togliVia(); ui.stato(l, racconto);
+  spaccato(!!l.dentro); const mira = l.pos.clone().add(new THREE.Vector3(...(l.mira ?? [0, -4, 0]))); const occhio = l.pos.clone().add(new THREE.Vector3(...l.occhio)); if (matchMedia('(max-width: 860px)').matches) mira.y -= occhio.distanceTo(mira) * .2; // sul telefono la scheda copre il basso: il luogo va in alto
+  vola(occhio, mira);
+}
+function racconta(r, i) {
+  if (!linea || linea.name !== r.id) { togliVia();
+    const c = new THREE.CatmullRomCurve3(r.via.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), n = 260, pts = c.getSpacedPoints(n).map(p => p.setY(suolo(p.x, p.z) + .55));
+    linea = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 2, .32, 6), matVia); linea.name = r.id; scena.add(linea); }
+  apri(LUOGHI.find(l => l.id === r.tappe[i]), { r, i });
+}
+
+// ---- A piedi
+function suolo(x, z) {
+  const s = suoloTempio(x / C, z / C); if (s !== null) return s * C;
+  if (x > GC.x0 - .05 && x < GC.x1 + .05 && z > GC.z0 - .05 && z < GC.z1 + 2) return YG + .1; // spigoli compresi, se no il lastricato si taglia da sé in un muro
+  const g = suScala(x, z); if (g !== null) return g;
+  return quota(x, z);
+}
+let cammina = false, muri = null;
+const terra = (x, z) => { const b = suolo(x, z); if (suoloTempio(x / C, z / C) !== null || (x > GC.x0 - 3 && x < GC.x1 + 3 && z > GC.z0 - 3 && z < GC.z1 + 40)) return b; return quote(x, z, b + 1.1) ?? b; };
+function preparaMuri() { const fissi = creaMuri(citta.gruppo, terra, { salta: o => o === citta.case || o === citta.piante, tronchi: citta.piante.userData.tronchi }), case_ = creaMuri(citta.case, terra); muri = { n: fissi.n + case_.n, vicini(x, z, f) { fissi.vicini(x, z, f); if (citta.case.visible) case_.vicini(x, z, f); } }; }
+const camminata = new Camminata(camera, renderer.domElement, { suolo: terra, blocchi: ostacoli.map(r => r.map(v => v * C)), muri: () => muri, gente: () => persone.userData.elenco, cose: () => arredi.visible ? arredi.userData.ingombri() : [] }, () => { const d = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), p = camera.position.clone(); orbita.target.copy(p).addScaledVector(d, 6); vola(p.clone().addScaledVector(d, -26).setY(p.y + 17), p.clone().addScaledVector(d, 6)); });
+/** Si parte dal luogo scelto, se ce n'è uno; altrimenti dalla porta est del cortile interno, verso il tempio. */
+function entraPiedi() {
+  muri ?? preparaMuri(); const l = scelto; chiudi(); spaccato(false); volo = null; cammina = true; orbita.enabled = false; document.body.classList.add('piedi'); $('#piedi').setAttribute('aria-pressed', true); dispatchEvent(new Event('resize'));
+  if (l && !l.dentro) { const [x, z] = camminata.posto(l.pos.x + Math.sign(l.occhio[0]) * 9, l.pos.z + Math.sign(l.occhio[2]) * 9); camminata.entra(x, z, Math.atan2(x - l.pos.x, z - l.pos.z)); } else camminata.entra(150 * C, 16 * C, 1.72);
+}
+function esciPiedi() { cammina = false; camminata.lascia(); orbita.enabled = true; camera.fov = 42; document.body.classList.remove('piedi'); $('#piedi').setAttribute('aria-pressed', false); dispatchEvent(new Event('resize')); }
+$('#piedi').onclick = entraPiedi;
+addEventListener('keydown', e => { if (e.key === 'Escape' && !cammina && !(e.target.tagName === 'INPUT' && e.target.type === 'search')) chiudi(); });
+
+// ---- Ciclo
+let esposizione = espGiorno; const posa = new Array(18).fill(0), posaPrima = new Array(18).fill(0), lato1 = new THREE.Vector3(), lato2 = new THREE.Vector3();
+const orologio = new THREE.Timer(), ease = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+renderer.domElement.addEventListener('pointerdown', () => (volo = null)); renderer.domElement.addEventListener('wheel', () => (volo = null), { passive: true });
+function fotogramma(dt = .016, t = 0) {
+  if (volo) { volo.t = Math.min(1, volo.t + dt / volo.s); const e = ease(volo.t); camera.position.lerpVectors(volo.a, volo.b, e); camera.position.y += Math.sin(e * Math.PI) * volo.alza; orbita.target.lerpVectors(volo.c, volo.d, e); if (volo.t === 1) volo = null; }
+  if (cammina) { if (!camminata.pausa) camminata.passo(dt); } else { orbita.update(); const y = quota(camera.position.x, camera.position.z) + 1.5; if (camera.position.y < y && camera.position.length() > 100) camera.position.y = y; }
+  if (lontanaVecchia && performance.now() - lontanaVecchia > 150) ombraLontana(); // non mentre si trascina l'ora
+  const dist = cammina ? 60 : camera.position.distanceTo(orbita.target); camera.near = cammina ? .12 : THREE.MathUtils.clamp(dist * .012, .08, 6); camera.updateProjectionMatrix();
+  aggiornaOmbra(cammina ? camera.position : orbita.target, dist);
+  // Esposizione: l'occhio si adatta passando dal cortile alla penombra del Santo
+  const p = camera.position, dentro = Math.abs(p.x) < 15.5 && Math.abs(p.z) < 5 && p.y > 2 && p.y < 17 && $('#spaccato').getAttribute('aria-pressed') !== 'true', voluta = espGiorno * (dentro ? 1.05 : 1);
+  if (Math.abs(voluta - esposizione) > .002) esposizione += (voluta - esposizione) * Math.min(1, dt * 1.8); renderer.toneMappingExposure = esposizione;
+  sala += (+dentro - sala) * Math.min(1, dt * 2.5); colore?.ora(esposizione, ...luceOra, sala); fiammelle?.tremola(t);
+  camera.updateMatrixWorld(); camera.matrixWorld.toArray(posa); posa[16] = camera.fov; posa[17] = camera.near;
+  if (posa.some((v, i) => Math.abs(v - posaPrima[i]) > (i > 11 && i < 15 ? 4e-4 : 2e-5))) { ferma = 0; for (let i = 0; i < 18; i++) posaPrima[i] = posa[i]; }
+  arredi.visible = citta.case.visible; arredi.userData.aggiorna(camera.position); const gente = persone.userData.aggiorna(camera.position), erba = suoloVivo.aggiorna(camera, !volo && ferma === 0 && !cammina), schiere = aggiornaSchiere(camera, sole, dirSole); suoloVivo.componi(camera, schiere > 0);
+  if (erba || gente || schiere > 1) { ferma = 0; renderer.shadowMap.needsUpdate = true; }
+  if (sonde.lavora(ferma > 3 ? 9 : 0)) ferma = Math.min(ferma, 6);
+  resa.n = Math.min(resa.n, ferma); ferma++; persone.userData.seme.value = resa.n;
+  if (resa.n && resa.n < FERMI) { const [, , r, a] = resa.tremolio(); lato1.set(-dirSole.z, 0, dirSole.x).normalize(); lato2.crossVectors(dirSole, lato1); sole.position.copy(soleBase).addScaledVector(lato1, Math.cos(a) * r * 1300).addScaledVector(lato2, Math.sin(a) * r * 1300); renderer.shadowMap.needsUpdate = true; }
+  acque.mat.uniforms.t.value = t; acque.mat.uniforms.sole.value.copy(dirSole); acque.mat.uniforms.luceA.value.copy(sole.color).multiplyScalar(sole.intensity); acque.sacre.visible = tempio.gruppo.visible;
+  fumo.aggiorna(t); tempio.fiamme.material.color.setRGB(9, 4.6, 1.5).multiplyScalar(.92 + .08 * Math.sin(t * 11) * Math.sin(t * 7.3));
+  camera.updateMatrixWorld(); aggiornaEtichette(); ui.segui(camera, camera.getWorldDirection(v), cammina); composer.render(dt); etich.render(scena, camera);
+}
+addEventListener('resize', () => { camera.aspect = LW() / LH(); camera.updateProjectionMatrix(); renderer.setPixelRatio(densita()); renderer.setSize(LW(), LH()); composer.setPixelRatio(densita()); composer.setSize(LW(), LH()); etich.setSize(LW(), LH()); });
+camera.position.set(150, 60, 110); orbita.target.set(14, 5, 3); VISTE.tempio();
+if (parametri.has('luogo')) { const l = LUOGHI.find(l => l.id === parametri.get('luogo')); if (l) apri(l); }
+fotogramma(); apriFlusso(); $('#carico').classList.add('via'); setTimeout(() => $('#carico').remove(), 900);
+window.app = { acque, schiere, rifai, flusso: statoFlusso, arredi, persone, minuti, resa, sonde, suolo, camminata, muri: () => muri, esciPiedi, THREE, composer, sole, scena, camera, orbita, renderer, VISTE, apri, racconta, RACCONTI, LUOGHI, impostaOra, spaccato, entraPiedi, tempio, citta, fotogramma, fineVolo() { if (volo) volo.t = .999; }, pronta() { esposizione = espGiorno; if (colore) colore.pronto = false; sala = +(Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17); }, colore, fiammelle };
+// A immagine finita si muove solo il fumo: 30 disegni al secondo bastano e la scheda riposa. Ogni gesto risveglia subito.
+let sveglia = 0, disegnato = 0; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove', 'resize']) addEventListener(e, () => (sveglia = performance.now()), { passive: true, capture: true });
+renderer.setAnimationLoop(ms => { if (resa.n >= FERMI && !volo && !cammina && performance.now() - sveglia > 250 && ms - disegnato < 31) return; disegnato = ms; orologio.update(ms); fotogramma(THREE.MathUtils.clamp(orologio.getDelta(), 0, .05), ms / 1000); });

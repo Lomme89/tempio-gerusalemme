@@ -1,0 +1,129 @@
+# Studio della resa: da ENBSeries alle tecniche attuali
+
+30 dicembre 2026. **Fatti:** colore (punto 10, senza HDR vero) e interni (punto 1; punto 3a; al posto della normale piegata, riflessi spenti nelle pieghe del rilievo). I candelabri sono calcolati tutti e dieci, non due a caso: solo dentro la sala il costo lo permette e non c'è grana. Il resto è solo studio. I costi indicati come "stima" non sono stati misurati qui.
+Legenda fonti: [letta] pagina aperta; [ricerca] solo riassunto del motore di ricerca, da rileggere prima di usarla.
+
+## Il vincolo: WebGL o WebGPU
+Quasi tutto il nuovo in three.js esiste solo per WebGPURenderer (SSGI, SSR, TRAA, TAAU, raggi, luci a grappoli: già in `node_modules/three/examples/jsm/tsl`). Il progetto usa WebGLRenderer, con shader propri o `onBeforeCompile` in 11 file, che su WebGPURenderer vanno riscritti in TSL.
+**Scelta consigliata:** restare in WebGL e portare gli algoritmi. Il passaggio a WebGPU è un lavoro a parte, da valutare dopo.
+
+Due fatti del progetto semplificano molto: la scena è quasi tutta ferma, e a camera ferma si accumulano già 72 fotogrammi (gli effetti casuali si ripuliscono da soli).
+
+## 1. Luci dalle fiamme
+- **ENB:** luci da particelle e fuochi. **Oggi:** 4 luci puntiformi senza ombra.
+- **Moderno:** MegaLights (Unreal, SIGGRAPH 2025): poche luci estratte a caso per pixel secondo l'importanza, costo fisso [ricerca]. Luci a grappoli: `ClusteredLighting` di three, solo WebGPU.
+- **Per noi:** una luce per candelabro, con la visibilità calcolata una volta sola (sala e arredi sono fermi) in una texture array; per pixel 2 candelabri estratti a caso. Il tremolio cambia solo l'intensità, quindi non costa ombre nuove.
+- **Sperimentale:** ReSTIR, riuso dei campioni fra pixel e fotogrammi. Eccessivo per una decina di luci.
+
+## 2. Stabilità in movimento
+- **Fatto (30/12/2026):** `moto` in `src/resa.js`: riproiezione dalla profondità, Catmull-Rom, limite a varianza in YCoCg, rifiuto delle zone scoperte, nitidezza finale fuori dalla storia. Il fumo si disegna dopo, quindi non lascia scie. Misura: `scripts/prova-moto.mjs`.
+- **Oggi:** MSAA in movimento, accumulo solo da fermi.
+- **Moderno:** TAA con storia filtrata Catmull-Rom e limite sui colori vicini; TAAU/FSR ricostruiscono da una risoluzione minore. `@pmndrs/upscaler` è solo WebGPU [letta].
+- **Per noi:** riproiezione dalla sola profondità (la scena è ferma, non servono vettori di moto), con maschera per ciò che si muove. È la base che ripulisce i punti 3, 4, 5 e 9.
+- **Sperimentale, scartato:** il port nel browser di DLSS 5 impiega 1–2 s a fotogramma e usa pesi estratti da una libreria trapelata [ricerca].
+
+## 3. Riflessi
+- **Oggi:** riflesso della sala da una cubemap, senza parallasse; niente riflessi degli oggetti.
+- **Moderno:** la ricetta dei giochi [letta]: raggio GGX, piramide di profondità, mezza risoluzione, riuso dei raggi vicini, e ciò che manca riempito dalle sonde secondo la copertura. Frostbite: 2,19 ms in tutto su PS4 a 1600×900.
+- **Per noi, in due passi:** (a) cubemap corretta a scatola: il Santo *è* una scatola, resa molto alta per poche righe; (b) SSR a mezza risoluzione solo su oro, rame e acqua.
+- **Sperimentale:** raggi analitici contro la scatola più gli arredi in un BVH: riflessi esatti anche fuori schermo.
+
+## 4. Raggi di luce e aria
+- **Oggi:** prospettiva aerea analitica, fumo a particelle.
+- **Moderno:** griglia 3D allineata alla vista (froxel) con rumore blu e storia temporale; un motore nativo dichiara 0,18 ms [ricerca].
+- **Per noi:** marcia nella mappa d'ombra a mezza risoluzione con rumore blu: raggi da finestre e porta, pulviscolo, incenso. I froxel in WebGL2 si possono fare a strati, ma servono solo se vogliamo molte sorgenti nel fumo.
+
+### Profondità del paesaggio (fatto, 30/12/2026)
+- **Problema:** aria tarata su circa 37 km di visibilità e di colore fisso; terreno che finiva a 2,7 km con un bordo.
+- **Aria (`mix` in `src/resa.js`):** densità che cala con la quota (integrale esatto), estinzione per canale, circa 12 km di visibilità, colore letto dal cielo dietro (cubo 64 px rifatto a ogni cambio d'ora), foschia bassa nelle valli la mattina. Non fisico di proposito: primi 500 m più limpidi, oltre 3 km l'aria pesa meno.
+- **Lontananze (`src/lontananze.js`, `scripts/build-lontananze.mjs`):** due anelli di quote vere (±16 km a 160 m, ±75,6 km a 900 m), curvatura terrestre, sette centri abitati come sagome. Mar Morto a circa -395 m (stima, oggi è più basso). Colori del suolo e alberi sono inventati in modo plausibile; le quote no.
+- **Sfocatura:** sotto il pixel, solo oltre 350 m. Una sfocatura vera farebbe sembrare tutto un plastico.
+- Fonti: https://iquilezles.org/articles/fog/ · https://blog.runevision.com/2025/06/notes-on-atmospheric-perspective-and.html · https://diglib.eg.org/handle/10.1111/cgf14050 (Hillaire, solo riassunto)
+
+## 5. Ombre
+- **Fatto il contatto (30/12/2026):** 14 passi (8 con `?leggero`) fino a 140 m; toglie solo la luce del sole, grazie alla quota salvata in alpha da `src/luce.js`. Restano da fare le due cascate contro i picchi.
+- **Oggi:** una mappa 4096 che segue la camera; ridisegnarla causa gran parte dei picchi.
+- **Moderno:** ombre nello spazio schermo di Bend Studio (Days Gone), codice pubblico [letta la pagina, non il codice].
+- **Per noi:** 12–16 passi nella profondità verso il sole: ciottoli, pieghe, foglie. Per i picchi: due cascate, quella lontana ridisegnata di rado.
+- **Sperimentale:** virtual shadow maps, proposta aperta per three.js (PR 36080), legata al nuovo renderer [ricerca].
+
+### Due mappe d'ombra, dissolvenze e impostor (fatto, 30/12/2026)
+
+- Il taglio delle ombre a metà schermo era il bordo dell'unica mappa. Ora ce n'è una seconda, fissa, larga 2,7 km (0,66 m per punto): si ridisegna solo al cambio d'ora. È portata da una luce nera che gli shader non calcolano.
+- I gradi di dettaglio si sovrappongono fra il 72% e il 100% della distanza, con rumore complementare che l'accumulo rende una sfumatura. In Direct3D i varying `flat` costavano 2 ms: evitarli. Lo scarto dei pixel sta solo nei materiali che sfumano (`SFUMA`): in tutti costava altri 2 ms.
+- Impostor: 64 vedute per modello con colore, sagoma, normale, profondità, rugosità e maschere delle tinte, cotte coi materiali veri. Lo sguardo cerca la profondità in tre vedute (2 passi), poi il punto trovato riceve luce, ombra e profondità. 73 modelli, 19 MB. Limite noto: le righe dei mantelli diventano una tinta media.
+- Riferimenti: Brucks (impostor ottaedrici), GPU Gems 3 cap. 21, arycama.github.io (parallasse e profondità del pixel), Instant Impostors per Blender.
+
+## 6. Ombre delle nuvole
+- **Fatto (30/12/2026):** stesse nuvole del cielo, ma spostate: la posizione è scelta perché dalle 8 alle 17 il tempio resti al sole. Quindi forma uguale, posizione no.
+- **Moderno:** Beer shadow map da nuvole volumetriche; `@takram/three-clouds` funziona in WebGL ma è pesante: 60 fps su una 4090 in 4K al livello Ultra [letta].
+- **Per noi:** la stessa funzione di nuvole del cielo proiettata sul terreno lungo il sole. Quasi gratis, e ombra e nuvola coincidono. Dà vita alle vedute dall'alto.
+
+## 7. Luce attraverso foglie, stoffe, pelle
+- **Fatto (30/12/2026):** `attraversa()` e `telo()` in `src/invecchia.js` per foglie, sagome lontane, tende e frasche. La peluria sui panni c’era già; il velo del tempio non è cambiato.
+- **Oggi:** foglie con retroilluminazione semplice, SSS sulla pelle.
+- **Moderno:** foglie con trasmissione fisica (Habel 2007, ancora il riferimento); stoffe con strato di peluria e trasmissione (SIGGRAPH 2024) e modello raggi-onde (SIGGRAPH Asia 2025), non pensati per il tempo reale [ricerca].
+- **Per noi:** due lobi (riflesso + trasmesso) con spessore dalla trama, peluria ai bordi per lana e lino, trasmissione colorata per tende e velo.
+
+## 8. Acqua
+**Fatto** (`src/acque.js`): corrente a due fasi, rifrazione, assorbimento per lunghezza d'onda, caustiche, riflessi sullo schermo (esclusi da `?leggero`), schiuma dove il letto scende. Costo misurato: da 0 a 0,9 ms a 1600×900. Le strade nel terreno (`src/mappa-strade.js`) usano una mappa di distanza con unione morbida agli incroci e fusione per altezza fra terra e selciato.
+- **Oggi:** superficie liscia opaca.
+- **Moderno:** caustiche dal determinante jacobiano della rifrazione, calcolate per pixel [letta]; assorbimento per colore con la profondità.
+- **Per noi:** onde piccole, fondo rifratto, rosso assorbito per primo, caustiche nel Mare di rame, nelle piscine e a Ghihon; riflessi dal punto 3.
+
+## 9. Luce indiretta (skylighting e SSIL di ENB)
+- **Fatto (31/12/2026):** maschera di visibilità a 32 settori in `src/resa.js` (`geo` + `ao`): spessore finito, il rimbalzo non attraversa ciò che è già coperto. Normale e profondità dei campioni in una texture a mezza risoluzione. Stessi campioni da fermo e in movimento, altrimenti fra le foglie l'ombra cambia. Tempi invariati entro 0,5 ms; errore in movimento città 2,32 -> 1,21, giardino 1,67 -> 1,55, strada 2,15 -> 2,07. `?senza=occlusione` la spegne. Manca la normale piegata per i riflessi.
+- **Occhi (31/12/2026):** cornea ricostruita in `src/pelle.js` (direzioni da `sguardo()` in `src/persone.js`), più un punto di luce messo ad arte accanto alla pupilla. Prova: `scripts/viste-volti.mjs`.
+- **Sonde con visibilità (three PR 35174):** ancora bozza, non pubblicata, dimostrata solo su WebGPU, fino a +53% di tempo di disegno. Da riguardare.
+- **Prima:** occlusione e rimbalzo nello spazio schermo a 18 campioni, più sonde.
+- **Moderno:** maschera di visibilità a bit (Therrien 2023), usata da `SSGINode`: gli oggetti sottili non oscurano tutto. Normale "piegata" per spegnere i riflessi nelle pieghe [letta].
+- **Per noi:** sostituire il nostro calcolo con la maschera a bit e ricavarne la normale piegata: rilievi d'oro molto più leggibili.
+- **Sperimentale:** Split Radiance Cascades (arXiv 2607.20384, ottobre 2026) [letto l'abstract]: rimbalzo 3D senza rumore, WebGPU.
+
+## 10. Colore
+Provato sui nostri fotogrammi HDR a pari luminosità media: `docs/studio_resa_colore.jpg`. Per ogni vista: in alto attuale (AgX) e Khronos Neutral, in basso GT7 e proposta mista.
+
+- **Curva.** AgX porta l'oro verso il rosa-salmone. Neutral lo tiene saturo ma dà zone rosate sulle pareti. **GT7** (SIGGRAPH 2025, codice MIT) lavora su luminosità e tinta insieme: l'oro resta oro fino alle alte luci. Vincitore netto negli interni; in strada cielo più profondo e più contrasto.
+- **Limite trovato:** sulla città al tramonto GT7 toglie saturazione (0,19 contro 0,23). Lì serve una correzione legata all'ora.
+- **Esposizione locale** (griglia bilaterale più gaussiana, Ghost of Tsushima/Unreal; fusione di esposizioni di Wronski [letta]). Apre le ombre in strada, ma nella mia prova **appiattisce** la città: va usata a metà forza e legata alla scena.
+- **Colore da pellicola:** saturazione sottrattiva (il colore pieno si scurisce invece di accendersi), luci calde e ombre fresche. La simulazione spettrale (spektrafilm, GPLv3) è lenta: usarla al più come riferimento visivo.
+- **Correzione per ora del giorno:** alba, mezzogiorno, tramonto, notte, interno con fiamme; tabella 3D (LUT) interpolata, non un filtro unico.
+- **Adattamento:** oggi l'esposizione è fissa per ora e luogo; misurarla dall'immagine, con limiti.
+- **Bloom:** oggi soglia fissa (6). Meglio una piramide senza soglia a energia conservata, molto debole, con alone più ampio sulle fiamme.
+- **HDR vero:** uscita per schermi HDR; GT7 la prevede. Sperimentale nel browser.
+
+## 11. Altro dal confronto ENB / Community Shaders
+La [tabella del progetto](https://github.com/community-shaders/skyrim-community-shaders/wiki) [letta] mostra cos'altro esiste:
+- **Scintille sul metallo battuto** (Deliot-Belcour 2023): adatte a oro e rame martellati.
+- **Superfici bagnate:** attorno al Mare, ai carrelli e a Ghihon.
+- **Riflesso di pelle e capelli:** due lobi, anisotropo.
+- **Profondità di campo:** solo in una modalità foto.
+- Da evitare: aberrazione cromatica, sporco sull'obiettivo, grana forte. Fanno "filtro", non realismo.
+
+## Ordine consigliato
+1. **Colore:** GT7, correzione per ora, bloom, adattamento. Tocca ogni immagine, costo minimo.
+2. **Interni:** cubemap a scatola, luci dei candelabri con ombre, normale piegata.
+3. **Riproiezione temporale:** base per il resto.
+4. **Esterni (fatti):** ombre delle nuvole, ombre di contatto, foglie e stoffe.
+5. **SSR, raggi, acqua, scintille.**
+Ogni effetto con il suo interruttore, tempo misurato prima e dopo, pesanti esclusi da `?leggero`. Margine: a 60 fps restano circa 9 ms in strada e 10 nel cortile (RTX 3060 Ti, 1600×900).
+
+## Fonti
+- Luce e riflessi in three.js: https://ben3d.ca/blog/building-the-aaa-lighting-pipeline-in-threejs · https://ben3d.ca/blog/how-games-do-screen-space-reflections
+- MegaLights: https://advances.realtimerendering.com/s2025/content/MegaLights_Stochastic_Direct_Lighting_2025.pdf
+- GT7: https://blog.selfshadow.com/publications/s2025-shading-course/ · https://github.com/mmarklar/gt7-tonemapper
+- Esposizione locale: https://bartwronski.com/2022/02/28/exposure-fusion-local-tonemapping-for-real-time-rendering/
+- Ombre nello schermo: https://www.bendstudio.com/blog/inside-bend-screen-space-shadows/ · virtual shadow maps: https://github.com/mrdoob/three.js/pull/36080
+- Upscaler: https://github.com/pmndrs/upscaler · nuvole: https://github.com/takram-design-engineering/three-geospatial
+- Maschera a bit: https://arxiv.org/abs/2301.11376 · Split Radiance Cascades: https://arxiv.org/abs/2607.20384
+- Foglie: https://www.cg.tuwien.ac.at/research/publications/2007/Habel_2007_RTT/ · stoffe: https://research.nvidia.com/labs/rtr/publication/yu2025realistic/
+- Caustiche: https://threejsdemos.com/demos/shaders/caustics · scintille: https://arxiv.org/abs/2306.05051 · pellicola: https://github.com/andreavolpato/agx-emulsion/
+- ENB: https://stepmodifications.org/wiki/SkyrimSE:ENBSeries_INI_Guide/Effect · DLSS 5 nel browser: https://www.tomshardware.com/pc-components/gpus/modder-gets-nvidias-dlss-5-working-in-a-web-browser-using-webgpu-147mb-browser-port-runs-on-non-nvidia-gpus-and-macos-but-takes-two-seconds-per-render
+
+## Capelli (31 dicembre 2026)
+
+- **Velo:** ogni ciocca si toglie o si spinge sotto la stoffa intera, non vertice per vertice (era la causa dei gradini).
+- **Luce:** tre riflessi per capello (R, TT, TRT) e luce diffusa fra le ciocche, sul modello di Karis 2016. Costanti ricordate dal codice di Unreal, non verificate sulle slide.
+- **Costo:** con 10 persone entro 5 m, 7,3 ms contro 6,4 di prima.
+- **Tuftwork 0.71 (Blender):** capelli e barba di `uomo_a` nel gioco. `asset/capelli/uomo_a.npz` contiene le strisce ricampionate (circa 53.000 triangoli, da 134.000), `capelli.png` e `barba.png` le ciocche; `tuft()` in `tools/blender/persone.py` le monta se il file della figura esiste. La lunghezza segue `barba` della figura. Costo invariato: 7,5 ms.
+- Confronto: `docs/prima_dopo_capelli.jpg`.

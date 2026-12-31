@@ -1,0 +1,23 @@
+{
+ "vicino": {
+  "x0": -900,
+  "z0": -900,
+  "nx": 441,
+  "nz": 501,
+  "step": 5
+ },
+ "lontano": {
+  "x0": -2700,
+  "z0": -2700,
+  "nx": 136,
+  "nz": 136,
+  "step": 40
+ },
+ "terrazze": {
+  "palazzo": -11.87,
+  "portici": -15.75,
+  "foresta": -27.96,
+  "davide": -40.46
+ },
+ "scalinataFondo": -26.14
+}

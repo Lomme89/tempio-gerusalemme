@@ -1,0 +1,152 @@
+// Variazione a tre scale per i materiali: macchie larghe, colature e polvere, grana visibile da vicino.
+import * as THREE from 'three';
+
+// ---- Modifiche comuni agli shader di three
+const SC = THREE.ShaderChunk, sost = (k, a, b) => { if (!SC[k].includes(a)) throw new Error(`shader ${k}: manca "${a.slice(0, 40)}"`); SC[k] = SC[k].replace(a, b); };
+// AgX è neutro e un po' spento di natura: aggiunge un "look" (contrasto e saturazione), come fa Blender
+sost('tonemapping_pars_fragment', 'color = AgXOutsetMatrix * color;', `color = pow( max( color, vec3( 0. ) ), vec3( 1.30 ) ) * 1.05; { float l = dot( color, vec3( .2126, .7152, .0722 ) ); color = l + ( color - l ) * 1.14; }\n\tcolor = AgXOutsetMatrix * color;`);
+// Dove arrivano le sonde, la loro luce sostituisce quella generica del cielo; l'intensità della griglia fa da dissolvenza
+sost('lights_fragment_begin', 'if ( probeGrid == UNROLLED_LOOP_INDEX ) irradiance += getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], probeWorldPos, probeWorldNormal ) * probesIntensity[ i ];',
+  `if ( probeGrid == UNROLLED_LOOP_INDEX ) { vec3 cella = ( probesMax[ i ] - probesMin[ i ] ) / probesResolution[ i ], bordo = min( probeWorldPos - probesMin[ i ], probesMax[ i ] - probeWorldPos ) / cella;
+    probeFade = probesIntensity[ i ] * ( probesMax[ i ].z < 6. ? 1. : smoothstep( 0., 1.5, min( bordo.x, bordo.z ) ) );
+    probeIrr = getLightProbeGridIrradiance( probesSH[ i ], probesMin[ i ], probesMax[ i ], probesResolution[ i ], probeWorldPos, probeWorldNormal ); }`);
+sost('lights_fragment_begin', 'int probeGrid = - 1;', 'int probeGrid = - 1; float probeFade = 0.; vec3 probeIrr = vec3( 0. );');
+sost('lights_fragment_maps', 'irradiance += getIBLIrradiance( geometryNormal );', `
+  vec3 iblIrr = getIBLIrradiance( geometryNormal );
+  #if NUM_LIGHT_PROBE_GRIDS > 0
+    irradiance += mix( iblIrr, probeIrr, probeFade );
+  #else
+    irradiance += iblIrr;
+  #endif`);
+// I riflessi del cielo si spengono dove il cielo non arriva
+sost('lights_fragment_maps', 'radiance += iblRadiance;', `
+  #if NUM_LIGHT_PROBE_GRIDS > 0
+    iblRadiance *= mix( 1., clamp( dot( probeIrr, vec3( .33 ) ) / max( dot( iblIrr, vec3( .33 ) ), 1e-3 ), .04, 1.2 ), probeFade );
+  #endif
+  radiance += iblRadiance;`);
+
+// Sole visto dal rovescio di una foglia o di un telo: si ignora ciò che sta a meno di m metri, cioè la foglia stessa
+SC.shadowmap_pars_fragment += `
+#if NUM_DIR_LIGHTS > 0
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  #ifdef IMPOSTORE // il punto toccato non sta sul quadro (impostori.js)
+    uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ]; vec4 spostaO[ NUM_DIR_LIGHT_SHADOWS ];
+    #define OMBRAC( i ) ( vDirectionalShadowCoord[ i ] + spostaO[ i ] )
+  #else
+    #define OMBRAC( i ) vDirectionalShadowCoord[ i ]
+  #endif
+#endif
+float ombraDi( float m ) { // ombra del sole: mappa vicina e, sfumando verso il suo bordo, quella fissa che copre tutta la città
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+    if ( ! receiveShadow ) return 1.;
+    #ifdef IMPOSTORE
+      m += SCOSTA;
+    #endif
+    #if NUM_DIR_LIGHT_SHADOWS > 1
+      vec2 cO = abs( OMBRAC( 0 ).xy / OMBRAC( 0 ).w - .5 ) * 2.; float kO = smoothstep( .80, .97, max( cO.x, cO.y ) ), o = 1.;
+      if ( kO < 1. ) o = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias - m / 2599., directionalLightShadows[ 0 ].shadowRadius, OMBRAC( 0 ) );
+      if ( kO > 0. ) o = mix( o, getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowIntensity, directionalLightShadows[ 1 ].shadowBias - m / 5999., directionalLightShadows[ 1 ].shadowRadius, OMBRAC( 1 ) ), kO );
+      return o;
+    #else
+      return getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias - m / 2599., directionalLightShadows[ 0 ].shadowRadius, OMBRAC( 0 ) );
+    #endif
+  #else
+    return 1.;
+  #endif
+}
+float ombraDietro( float m ) { return ombraDi( m ); }
+#endif
+`;
+export const TRASPARENZE = !(new URLSearchParams(globalThis.location?.search ?? '').get('senza') ?? '').split(',').includes('trasparenze');
+/** Luce che attraversa una superficie sottile; tinta: come la colora attraversandola. */
+export const attraversa = (forza, margine, tinta, avvolge = .25) => `
+  #if NUM_DIR_LIGHTS > 0
+    vec3 passa = ${TRASPARENZE ? `directionalLights[ 0 ].color * ombraDietro( ${margine.toFixed(3)} )` : 'directLight.color'} * saturate( dot( - geometryNormal, directionalLights[ 0 ].direction ) * ${(1 - avvolge).toFixed(3)} + ${avvolge.toFixed(3)} ) * diffuseColor.rgb * vec3( ${tinta.map(v => v.toFixed(3)).join(', ')} ) * ${forza.toFixed(3)} * RECIPROCAL_PI;
+    // La luce che attraversa non va tolta dalle ombre di contatto; quella diretta sulle foglie solo a metà
+    if ( ${TRASPARENZE} ) primaSole += passa + .5 * max( reflectedLight.directDiffuse - primaSole, 0. );
+    reflectedLight.directDiffuse += passa;
+  #endif`;
+/** Teli e tende: controluce si accendono. */
+export function telo(mat, forza = .45, margine = .35) {
+  if (!TRASPARENZE) return mat; const prima = mat.onBeforeCompile, chiave = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (s, r) => { prima.call(mat, s, r); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>' + attraversa(forza, margine, [1.1, .98, .8], .1)); };
+  mat.customProgramCacheKey = () => chiave + 'telo' + forza; return mat;
+}
+
+export const RUMORE = `
+  float H3( vec3 p ){ p = fract( p * .1031 ); p += dot( p, p.zyx + 31.32 ); return fract( ( p.x + p.y ) * p.z ); }
+  float N3( vec3 p ){ vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f );
+    return mix( mix( mix( H3( i ), H3( i + vec3( 1, 0, 0 ) ), f.x ), mix( H3( i + vec3( 0, 1, 0 ) ), H3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( H3( i + vec3( 0, 0, 1 ) ), H3( i + vec3( 1, 0, 1 ) ), f.x ), mix( H3( i + vec3( 0, 1, 1 ) ), H3( i + 1. ), f.x ), f.y ), f.z ); }`;
+
+// macchie, colature, polvere, grana, onda (ondulazione della lamina), verde (ossido)
+const TIPI = {
+  pietra_tempio: { macchie: .20, colature: .30, polvere: .42, grana: .16 }, lastricato: { macchie: .52, colature: 0, polvere: .25, grana: .16 },
+  mura: { macchie: .34, colature: .34, polvere: 0, grana: .30 }, muro_casa: { macchie: .30, colature: .34, polvere: .45, grana: .22 }, intonaco: { macchie: .30, colature: .36, polvere: .40, grana: .22 },
+  casa: { macchie: .30, colature: .32, polvere: .55, grana: .30 }, cedro: { macchie: .25, colature: .15, polvere: .15, grana: .12 },
+  rame: { macchie: .16, colature: .02, polvere: .16, grana: .05, onda: .02, verde: .05 }, oro: { macchie: .08, colature: 0, polvere: 0, grana: .02, onda: .045 }, oro_intagliato: { macchie: .08, colature: 0, polvere: 0, grana: .02, onda: .03 },
+};
+// Rilievo in unità UV: altezza della ricetta (m) / lato della texture (m)
+const RILIEVO = { pietra_tempio: .020 / 5, lastricato: .022 / 6, rame: .012 / 1.2, cedro: .012 / 2, casa: .028 / 4, mura: .05 / 7, muro_casa: .022 / 6, intonaco: .035 / 4, oro_intagliato: 0, oro: 0 };
+/** Parallasse: segue lo sguardo dentro il rilievo, poi guarda se da lì si vede il sole. */
+const parallasse = r => `
+  vec2 uvBase() { return vMapUv; }
+  vec2 uvP; float soleP = 1.;
+  float altP( vec2 u, vec2 a, vec2 b ) { return textureGrad( roughnessMap, u, a, b ).b; }
+  void rilievo() {
+    uvP = uvBase(); float d = length( vViewPosition ), k = smoothstep( 45., 25., d ); if ( k <= 0. ) return;
+    vec3 n = normalize( vNormal ) * ( gl_FrontFacing ? 1. : -1. ); mat3 T = getTangentFrame( - vViewPosition, n, uvP ); vec2 a = dFdx( uvP ), b = dFdy( uvP );
+    vec3 v = normalize( vViewPosition ) * T; if ( v.z <= .02 ) return; float R = ${r.toFixed(6)} * k; int N = int( mix( 22., 8., v.z ) );
+    vec2 dv = - v.xy / max( v.z, .16 ) * R / float( N ); float passo = 1. / float( N ), h = 1., t = altP( uvP, a, b ), h0 = h, t0 = t;
+    for ( int i = 0; i < N; i ++ ) { if ( t >= h ) break; h0 = h; t0 = t; uvP += dv; h -= passo; t = altP( uvP, a, b ); }
+    if ( h < 1. ) { float q = ( h0 - t0 ) / max( ( h0 - t0 ) + ( t - h ), 1e-5 ); uvP += dv * ( q - 1. ); h = mix( h0, h, q ); }
+    #if NUM_DIR_LIGHTS > 0
+      vec3 l = directionalLights[ 0 ].direction * T; float ks = smoothstep( 28., 14., d );
+      if ( ks > 0. && l.z > .02 ) { vec2 dl = l.xy / max( l.z, .12 ) * R; float o = 0.; for ( int i = 1; i <= 7; i ++ ) { float s = float( i ) / 7. * ( 1. - h ); o = max( o, ( altP( uvP + dl * s, a, b ) - h - s ) * ( 1. - .5 * float( i ) / 7. ) ); } soleP = 1. - ks * smoothstep( .02, .16, o ) * .85; }
+    #endif
+  }
+  #define vMapUv uvP
+  #define vRoughnessMapUv uvP
+  #define vAoMapUv uvP\n`;
+export function invecchia(mat) {
+  const t = TIPI[mat.name]; if (!t) return mat;
+  const f = v => Number(v ?? 0).toFixed(4);
+  mat.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPm; varying float vYl;').replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 q = vec4( transformed, 1. );
+      #ifdef USE_INSTANCING
+        q = instanceMatrix * q;
+      #endif
+      vPm = ( modelMatrix * q ).xyz; vYl = position.y; }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vPm; varying float vYl;\n${RUMORE}\nfloat sporcoM, macchiaM;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec3 nM = normalize( ( vec4( normalize( vNormal ), 0. ) * viewMatrix ).xyz ); float muroM = 1. - smoothstep( .3, .8, abs( nM.y ) );
+        macchiaM = N3( vPm * .11 ) * .5 + N3( vPm * .43 + 7. ) * .3 + N3( vPm * 1.9 + 3. ) * .2;
+        diffuseColor.rgb *= 1. + ${f(t.macchie)} * 1.9 * ( macchiaM - .5 );
+        diffuseColor.rgb *= mix( vec3( 1.03, 1., .95 ), vec3( .97, 1., 1.05 ), N3( vPm * .27 + 19. ) );
+        float lungoM = dot( vPm.xz, vec2( nM.z, -nM.x ) );
+        float colaM = smoothstep( .50, .86, N3( vec3( lungoM * 3.1, vPm.y * .16, 2. ) ) * .65 + N3( vec3( lungoM * 11., vPm.y * .4, 8. ) ) * .35 ) * muroM * smoothstep( .25, .65, macchiaM + .15 );
+        diffuseColor.rgb *= mix( vec3( 1. ), vec3( .60, .55, .49 ), colaM * ${f(t.colature)} * 1.7 );
+        float polvM = ( muroM * step( -4., vYl ) * exp( -max( vYl, 0. ) * 1.15 ) + ( 1. - muroM ) * .45 * smoothstep( .4, .7, macchiaM ) ) * ${f(t.polvere)} * ( .55 + .9 * N3( vPm * 2.3 ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .50, .39, .26 ) * ( .8 + .4 * macchiaM ), clamp( polvM, 0., .75 ) );
+        ${t.verde ? `float verdeM = smoothstep( .58, .80, N3( vPm * 5. + 11. ) * .6 + macchiaM * .4 ) * ${f(t.verde)} * 2.; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .13, .25, .19 ), verdeM );` : 'const float verdeM = 0.;'}
+        sporcoM = clamp( polvM + colaM * ${f(Math.min(.4, (t.colature ?? 0) * 1.6))} + verdeM, 0., 1. );`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp( roughnessFactor * ( 1. + .55 * ( macchiaM - .5 ) ) + sporcoM * .25, .06, 1. );`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nmetalnessFactor *= 1. - sporcoM * .8;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { float dM = length( vViewPosition ), kM = smoothstep( 16., 2., dM ) * ${f(t.grana)}; const vec2 eM = vec2( .35, 0. );
+          if ( kM > .001 ) { vec3 p = vPm * 85.; float a = N3( p ); vec3 g = vec3( N3( p + eM.xyy ), N3( p + eM.yxy ), N3( p + eM.yyx ) ) - a; normal = normalize( normal - kM * 1.6 * ( mat3( viewMatrix ) * g ) ); diffuseColor.rgb *= 1. + ( a - .5 ) * kM * .9; }
+          ${t.onda ? `vec3 p = vPm * 3.7; float a = N3( p ); vec3 g = vec3( N3( p + eM.xyy ), N3( p + eM.yxy ), N3( p + eM.yyx ) ) - a; normal = normalize( normal - ${f(t.onda)} * 4. * ( mat3( viewMatrix ) * g ) );` : ''} }`);
+  };
+  const rl = RILIEVO[mat.name], prima = mat.onBeforeCompile;
+  if (rl) mat.onBeforeCompile = s => { prima(s); s.fragmentShader = s.fragmentShader.replace('void main() {', parallasse(rl) + 'void main() {\n\trilievo();')
+    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#define vNormalMapUv uvP')
+    .replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n\treflectedLight.directDiffuse *= soleP; reflectedLight.directSpecular *= soleP;'); };
+  mat.customProgramCacheKey = () => 'inv_' + mat.name;
+  return mat;
+}
+/** Fogliame: la luce attraversa le foglie e il cielo non vi si specchia. */
+export function fogliame(mat, forza = .55) {
+  mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>' + attraversa(forza, .25, [1.15, 1.1, .55], .2)); };
+  mat.customProgramCacheKey = () => 'foglie' + forza; mat.envMapIntensity = .6; return mat;
+}
