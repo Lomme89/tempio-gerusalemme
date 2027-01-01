@@ -1,4 +1,5 @@
 // Variazione a tre scale per i materiali: macchie larghe, colature e polvere, grana visibile da vicino.
+import { LEGGERO, senza } from './mezzo.js';
 import * as THREE from 'three';
 import { CUBITO as C } from './geo.js';
 
@@ -89,7 +90,7 @@ export const RUMORE_CALCOLATO = `
     return mix( mix( mix( H3( i ), H3( i + vec3( 1, 0, 0 ) ), f.x ), mix( H3( i + vec3( 0, 1, 0 ) ), H3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( H3( i + vec3( 0, 0, 1 ) ), H3( i + vec3( 1, 0, 1 ) ), f.x ), mix( H3( i + vec3( 0, 1, 1 ) ), H3( i + 1. ), f.x ), f.y ), f.z ); }`;
 
 // Finiture spente da ?leggero o da ?senza=: ruvido, bagnato, scintille
-const INDIRIZZO = new URLSearchParams(globalThis.location?.search ?? ''), finitura = n => !INDIRIZZO.has('leggero') && !(INDIRIZZO.get('senza') ?? '').split(',').includes(n);
+const finitura = n => !LEGGERO && !senza.has(n);
 const RUVIDO = finitura('ruvido'), SCINTILLE = finitura('scintille'); export const BAGNATO = finitura('bagnato');
 /** Luce diffusa delle superfici ruvide (EON, Portsmouth, Kutz e Hill 2025; la funzione è già in three): verso il sole restano piene fino ai bordi. */
 export const ruvido = (mat, s, quanto) => { if (RUVIDO && s.uniforms.diffuseRoughness) s.uniforms.diffuseRoughness.value = quanto; };

@@ -13,6 +13,7 @@ import { dentroReggia, suoloReggia } from './reggia.js';
 import { creaSonde } from './sonde.js';
 import { creaRimbalzo } from './rimbalzo.js';
 import { conMasse } from './orizzonti.js';
+import { LEGGERO, riuscito, senza, sorveglia } from './mezzo.js';
 import { cieloConNubi, creaNubi } from './nubi.js';
 import { creaSuolo } from './suolo.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -51,9 +52,8 @@ const $ = s => document.querySelector(s); document.body.classList.toggle('con-pi
 // Attesa: le mura si tracciano man mano che la città si carica; ogni passo lascia al browser il tempo di disegnarlo
 const avanza = (quota, testo) => { document.querySelectorAll('.plastico svg').forEach((e, i, l) => { const su = i / (l.length - 1) <= quota + .001; if (su && !e.classList.contains('su')) { e.style.transitionDelay = `${Math.max(0, i - (avanza.n ?? 0)) * .28}s`; e.classList.add('su'); avanza.n0 = i + 1; } }); avanza.n = avanza.n0; if (quota >= 1) document.querySelector('.plastico')?.classList.add('mura'); $('#carico-testo').textContent = testo; return new Promise(r => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 120); }); };
 addEventListener('error', e => { if ($('#carico') && !window.app) $('#carico-testo').textContent = 'La città non si è caricata. Ricarica la pagina; se succede ancora, aggiorna il browser o la scheda grafica.'; }); addEventListener('unhandledrejection', () => dispatchEvent(new Event('error')));
-const parametri = new URLSearchParams(location.search), leggero = parametri.has('leggero');
+const parametri = new URLSearchParams(location.search), leggero = LEGGERO;
 // ?senza=colore,fiamme,riflessi spegne i singoli effetti, per confrontarli
-const senza = new Set((parametri.get('senza') ?? '').split(','));
 const area = $('#scena'), LW = () => area.clientWidth, LH = () => area.clientHeight;
 const scena = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, LW() / LH(), .3, 9000);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -61,7 +61,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'h
 const densita = () => Math.min(devicePixelRatio, 1.5, Math.sqrt(2.6e6 / (LW() * LH()))); renderer.setPixelRatio(densita()); renderer.setSize(LW(), LH());
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.AgXToneMapping; renderer.localClippingEnabled = true;
-$('#scena').append(renderer.domElement);
+$('#scena').append(renderer.domElement); sorveglia(renderer.domElement);
 const etich = new CSS2DRenderer(); etich.setSize(LW(), LH()); etich.domElement.className = 'strato'; etich.domElement.style.pointerEvents = 'none'; $('#scena').append(etich.domElement);
 const orbita = new OrbitControls(camera, renderer.domElement);
 Object.assign(orbita, { enableDamping: true, dampingFactor: .08, maxPolarAngle: 1.53, minDistance: 3, maxDistance: 2200, zoomToCursor: true });
@@ -165,11 +165,12 @@ function luciSoglia() {
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
 resa = new Resa(scena, camera, fumo.punti, leggero); resa.mix.uniforms.sole.value = dirSole; resa.conNubi(nubi.uOmbra); resa.conAcqua(acque.acqua, acque.mat, () => true); if (leggero) acque.mat.defines.PASSI = 0; resa.tempo = !senza.has('tempo'); if (senza.has('specchi')) resa.specchi = false; if (senza.has('ombrefuoco')) (resa.mix.defines ??= {}).SENZA_OMBRE_FUOCO = ''; if (senza.has('contatto')) resa.mix.uniforms.contatto.value = 0; if (senza.has('occlusione')) resa.mix.uniforms.usaAo.value = 0; if (senza.has('nuvole')) { resa.mix.uniforms.nubi.value = 0; nubi.spegni(); } resa.mix.uniforms.cieloAria.value = cuboAria.texture; resa.mix.uniforms.valle.value = valle; if (senza.has('aria')) resa.mix.uniforms.foschia.value = .3;
 resa.conLuci(mappaLucerne(luciSoglia()), new THREE.Vector3(96.6 * C, 9.6 * C + 1, 0)); resa.luci.value = buio;
+const dopo = Object.assign([], { visti: 0 }); // lavori pesanti da fare a scena già visibile, uno ogni venti fotogrammi
 // Luce rimbalzata nelle vie: conta ciò che è solido, non piante, tende, oggetti e persone
 if (!senza.has('rimbalzo')) { rimbalzo = creaRimbalzo(renderer, { dirSole, cubo: cuboAria.texture, leggero }); resa.conRimbalzo(rimbalzo.uniforms); rimbalzo.avvia(terraEnv.material.color, sole);
-  rimbalzo.fotografa(scena, () => { const via = [citta.piante, persone, arredi, suoloVivo.gruppo, cielo, stelle, ...scena.children.filter(o => ![terreno, tempio.gruppo, citta.gruppo].includes(o))], era = via.map(o => o.visible); via.forEach(o => { o.visible = false; }); const cv = citta.case.visible; citta.case.visible = true; tutteInOmbra(true); return () => { via.forEach((o, i) => { o.visible = era[i]; }); citta.case.visible = cv; rifai(); }; });
+  dopo.push(() => rimbalzo.fotografa(scena, () => { const via = [citta.piante, persone, arredi, suoloVivo.gruppo, cielo, stelle, ...scena.children.filter(o => ![terreno, tempio.gruppo, citta.gruppo].includes(o))], era = via.map(o => o.visible); via.forEach(o => { o.visible = false; }); const cv = citta.case.visible; citta.case.visible = true; tutteInOmbra(true); return () => { via.forEach((o, i) => { o.visible = era[i]; }); citta.case.visible = cv; rifai(); }; }));
   // Mura e palazzi fanno da schermo a ciò che hanno dietro; il tempio no, perché si può aprire in spaccato
-  conMasse(rimbalzo.masse(scena, () => { const via = [...scena.children.filter(o => o !== citta.gruppo), citta.case, citta.piante], era = via.map(o => o.visible); via.forEach(o => { o.visible = false; }); return () => via.forEach((o, i) => { o.visible = era[i]; }); })); }
+  if (!leggero) dopo.push(() => conMasse(rimbalzo.masse(scena, () => { const via = [...scena.children.filter(o => o !== citta.gruppo), citta.case, citta.piante], era = via.map(o => o.visible); via.forEach(o => { o.visible = false; }); return () => via.forEach((o, i) => { o.visible = era[i]; }); }))); }
 composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(LW(), LH());
 composer.addPass(resa);
 const colore = senza.has('colore') ? null : new Colore(); let sala = 0; if (colore) composer.addPass(colore); else composer.addPass(new UnrealBloomPass(new THREE.Vector2(LW(), LH()), .05, .4, 6)); if (!colore) composer.addPass(new OutputPass());
@@ -269,7 +270,7 @@ $('#altro-punto').onclick = $('#altro-tocco').onclick = () => { const { x, z, gi
 addEventListener('keydown', e => { if (e.key === 'Escape' && !cammina && !(e.target.tagName === 'INPUT' && e.target.type === 'search')) chiudi(); });
 
 // ---- Ciclo
-const ritmo = creaRitmo(renderer, { misura: parametri.has('misura'), fissa: parametri.has('fissa'), leggero: leggero || matchMedia('(pointer: coarse)').matches }); let primaF = 0;
+const ritmo = creaRitmo(renderer, { misura: parametri.has('misura'), fissa: parametri.has('fissa'), leggero }); let primaF = 0;
 let esposizione = espGiorno; const posa = new Array(18).fill(0), posaPrima = new Array(18).fill(0), lato1 = new THREE.Vector3(), lato2 = new THREE.Vector3();
 const orologio = new THREE.Timer(), ease = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 renderer.domElement.addEventListener('pointerdown', () => (volo = null)); renderer.domElement.addEventListener('wheel', () => (volo = null), { passive: true });
@@ -290,6 +291,7 @@ function fotogramma(dt = .016, t = 0) {
   arredi.visible = citta.case.visible; arredi.userData.aggiorna(camera.position); const gente = persone.userData.aggiorna(camera.position), erba = suoloVivo.aggiorna(camera, !volo && ferma === 0 && !cammina), schiere = aggiornaSchiere(camera, sole, dirSole); suoloVivo.componi(camera, schiere > 0);
   const stanze = citta.reggia.aggiorna(camera.position); if (erba || gente || stanze || schiere > 1) { ferma = 0; renderer.shadowMap.needsUpdate = true; }
   resa.raggi(raggiIn(camera.position), sole);
+  if (dopo.length && ++dopo.visti > 20) { dopo.visti = 0; dopo.shift()(); ferma = 0; }
   if (sonde.lavora(ferma > 3 ? 9 : 0)) ferma = Math.min(ferma, 6); if (rimbalzo?.lavora() || !rimbalzo?.attivo && nubi.lavora()) ferma = Math.min(ferma, 2);
   const adesso = performance.now(), passato = adesso - primaF; primaF = adesso; if (resa.conScala(ritmo.inizio(adesso, resa.n >= FERMI ? 0 : passato, muove))) ferma = 0;
   resa.n = Math.min(resa.n, ferma); ferma++; persone.userData.seme.value = resa.n;
@@ -302,7 +304,7 @@ addEventListener('resize', () => { camera.aspect = LW() / LH(); camera.updatePro
 camera.position.set(150, 60, 110); orbita.target.set(14, 5, 3); VISTE.tempio();
 if (parametri.has('luogo')) { const l = LUOGHI.find(l => l.id === parametri.get('luogo')); if (l) apri(l); }
 if (parametri.has('fresca')) { const u = new URL(location.href); u.searchParams.delete('fresca'); history.replaceState(null, '', u); } // vedi index.html
-fotogramma(); apriFlusso(); $('#carico').classList.add('via'); setTimeout(() => $('#carico').remove(), 900);
+fotogramma(); setTimeout(riuscito, 6000); apriFlusso(); $('#carico').classList.add('via'); setTimeout(() => $('#carico').remove(), 900);
 window.app = { ritmo, partenza, scegliPartenza, acque, schiere, rifai, flusso: statoFlusso, arredi, persone, minuti, resa, sonde, suolo, camminata, rimbalzo, nubi, cielo, muri: () => muri, esciPiedi, THREE, composer, sole, scena, camera, orbita, renderer, VISTE, apri, racconta, RACCONTI, LUOGHI, impostaOra, spaccato, entraPiedi, tempio, citta, fotogramma, fineVolo() { if (volo) volo.t = .999; }, pronta() { esposizione = dentroReggia(camera.position) ? Math.min(espGiorno, 1.7) * 1.75 : Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17 ? Math.min(espGiorno, .95) * 1.05 : espGiorno; if (colore) colore.pronto = false; sala = +(Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17); }, colore, fiammelle };
 // A immagine finita si muove solo il fumo: 30 disegni al secondo bastano e la scheda riposa. Ogni gesto risveglia subito.
 let sveglia = 0, disegnato = 0; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove', 'resize']) addEventListener(e, () => (sveglia = performance.now()), { passive: true, capture: true });

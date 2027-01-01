@@ -122,3 +122,4 @@ body.scegli :is(#barra, #opzioni, #scheda) { display: none !important; } body.sc
 }
 @media (max-width: 420px) { #viste { overflow-x: auto; } #viste button { padding-inline: 6px !important; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
+.guasto { position: fixed; inset: auto 16px 50% 16px; margin: 0 auto; max-width: 420px; padding: 16px 20px; background: var(--lino); color: var(--indaco); border-radius: 6px; box-shadow: var(--ombra); z-index: 99; }

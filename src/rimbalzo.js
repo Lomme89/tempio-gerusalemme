@@ -28,6 +28,7 @@ export function creaRimbalzo(renderer, { dirSole, cubo, leggero }) {
   const mat = (fragmentShader, extra) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: un, vertexShader: vert, fragmentShader: COMUNE + fragmentShader, depthTest: false, depthWrite: false, ...extra });
   const quota = new THREE.ShaderMaterial({ vertexShader: 'varying float y; void main(){ vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\np=modelMatrix*p; y=p.y; gl_Position=projectionMatrix*viewMatrix*p; }', fragmentShader: 'varying float y; void main(){ gl_FragColor=vec4(y,1.,0.,1.); }', side: THREE.DoubleSide }), volte = quota.clone(); // volte: solo le facce che guardano in giù
   volte.side = THREE.BackSide;
+  const copia = mat('layout(location=0) out vec4 o; void main(){ o=texture(alto,u); }');
   // Fin dove arriva l'ombra sopra ogni punto
   const mOmbra = mat(`layout(location=0) out vec4 o; void main(){ vec2 p=vec2(${X0}.,${Z0}.)+u*vec2(${LX}.,${LZ}.); float l=max(length(sole.xz),1e-3),k=sole.y/l,t=1.6,m=-500.; vec2 d=sole.xz/l; for(int i=0;i<44;i++){ m=max(m,A(p+d*t)-t*k); t+=max(1.,t*.07); } o=vec4(m,0.,0.,1.); }`);
   const CIELO = `uniform samplerCube cielo; uniform vec3 terraL; vec3 aperto(vec3 d){ vec3 v=min(textureLod(cielo,vec3(d.x,max(d.y,.01),d.z),0.).rgb,vec3(20.)); return mix(terraL,v,smoothstep(-.02,.02,d.y)); }
@@ -62,7 +63,7 @@ export function creaRimbalzo(renderer, { dirSole, cubo, leggero }) {
       const c = new THREE.OrthographicCamera(-LX / 2, LX / 2, LZ / 2, -LZ / 2, 1, 900), rimetti = nascondi(), ov = scena.overrideMaterial, bg = scena.background, su = renderer.shadowMap.needsUpdate, col = renderer.getClearColor(new THREE.Color()).clone(), al = renderer.getClearAlpha(), tm = renderer.toneMapping;
       c.position.set(X0 + LX / 2, 500, Z0 + LZ / 2); c.up.set(0, 0, -1); c.lookAt(X0 + LX / 2, 0, Z0 + LZ / 2); c.updateMatrixWorld(); scena.overrideMaterial = quota; scena.background = null; renderer.shadowMap.needsUpdate = false; renderer.setClearColor(0x000000, 1);
       const inVirgola = new THREE.WebGLRenderTarget(LX, LZ, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); // i telefoni garantiscono la rilettura solo da questo formato
-      for (const t of [alto, inVirgola]) { renderer.setRenderTarget(t); renderer.clear(); renderer.render(scena, c); }
+      renderer.setRenderTarget(inVirgola); renderer.clear(); renderer.render(scena, c); un.alto.value = inVirgola.texture; passa(copia, alto); un.alto.value = alto.texture;
       const d = new Float32Array(LX * LZ * 4); renderer.readRenderTargetPixels(inVirgola, 0, 0, LX, LZ, d); inVirgola.dispose(); renderer.setRenderTarget(null); scena.overrideMaterial = ov; scena.background = bg; renderer.shadowMap.needsUpdate = su; renderer.setClearColor(col, al); rimetti();
       // Base della griglia: il terreno, o il piano lastricato che lo copre (la quota più bassa nei dintorni)
       const H = (i, j) => d[((LZ - 1 - Math.min(LZ - 1, Math.max(0, j))) * LX + Math.min(LX - 1, Math.max(0, i))) * 4], b = new Uint16Array(NX * NZ);

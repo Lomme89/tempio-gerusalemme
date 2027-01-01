@@ -6,7 +6,7 @@ Ricostruzione 3D da esplorare nel browser: https://lomme89.github.io/tempio-geru
     npm run dev       # http://127.0.0.1:5190
     npm run build     # versione statica in dist/
 
-`?leggero` nell'indirizzo riduce ombre ed effetti; `?luogo=mare` apre un luogo (gli id sono in `src/luoghi.js`).
+Telefoni e tablet partono da soli in versione leggera (meno ombre ed effetti, `src/mezzo.js`); `?leggero` la forza ovunque, `?pieno` dà quella da computer. Se un avvio non riesce, il successivo è più leggero; `?luogo=mare` apre un luogo (gli id sono in `src/luoghi.js`).
 
 - `src/tempio.js`: tempio e arredi, in cubiti
 - `src/citta.js`: mura, palazzi, terrazze
