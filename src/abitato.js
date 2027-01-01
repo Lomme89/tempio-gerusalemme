@@ -6,6 +6,8 @@ import { Schiera, prepara } from './schiera.js';
 import { Costruttore } from './costruttore.js';
 import { M } from './materiali.js';
 import { quota, quotaT, spiana } from './terreno.js';
+import { creaQuote } from './quote.js';
+import { conCase } from './orizzonti.js';
 import { disegnaStrade } from './mappa-strade.js';
 import { istanze } from './tempio.js';
 import { rete, vicine, suStrada, PASSO, SPIAZZI } from './strade.js';
@@ -83,5 +85,6 @@ export async function creaAbitato(dopoVie) {
   if (tende.length) { const c = new Costruttore(1), p = new THREE.PlaneGeometry(2.7, 2.1, 8, 6).rotateX(-Math.PI / 2), a = p.attributes.position; for (let i = 0; i < a.count; i++) { const u = a.getX(i) / 1.35, w = (a.getZ(i) + 1.05) / 2.1; a.setY(i, 2.45 - .42 * w - .20 * (1 - u * u) * Math.sin(w * Math.PI) - .05 * Math.cos(u * 9) * w); } p.computeVertexNormals(); c.add('telo', p, 0, 0, 1.05);
     for (const s of [-1, 1]) c.add('corteccia', new THREE.CylinderGeometry(.045, .055, 3, 6), s * 1.3, .55, 2.08); for (const q of c.gruppo().children) { const i = istanze(q.geometry, q.material, tende); if (q.name === 'telo') tintaT.forEach((k, n) => i.setColorAt(n, k)); g.add(i); } }
   disegnaStrade([...l, ...SPIAZZI], nodi); g.add(pietreVie(l)); console.info(`vie ${l.length}, incroci ${nodi.length}, case ${case_.length}, cortili ${recinti.length}, piante in città ${verde.length}`);
+  const tetti = modelli.slice(0, NCASE).map(k => creaQuote(k.lon.map(([geometry]) => ({ geometry, matrixWorld: new THREE.Matrix4() })), .5)); conCase(case_.map(c => ({ m: c.m, alto: tetti[c.tipo] })));
   return { gruppo: g, verde, vie: l, n: case_.length, case_, facciate, cortili, terra: piano };
 }

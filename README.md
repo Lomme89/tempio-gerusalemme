@@ -23,6 +23,7 @@ Ricostruzione 3D da esplorare nel browser: https://lomme89.github.io/tempio-geru
 - `scripts/foto.mjs`: scatti di controllo
 - `docs/FONTI.md`: fonti, misure e ciò che è ipotesi
 - `src/arredi.js`: oggetti, animali e vigne, con versione semplice da lontano
+- `src/orizzonti.js`: da terra non disegna ciò che case e pendii nascondono
 - `src/pelo.js`: pelo degli animali da vicino (gusci)
 - `src/partenza.js`: scelta del punto da cui partire a piedi (scena, pianta o nome di un luogo)
 - `src/piedi.js`: camminata in prima persona; `src/quote.js`: quota del suolo visibile

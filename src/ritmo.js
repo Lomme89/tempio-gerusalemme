@@ -1,8 +1,8 @@
 // Ritmo: misura quanto lavora la scheda grafica e, mentre ci si muove, abbassa la risoluzione interna se non ce la fa. Da fermi si torna sempre alla piena.
 // ?misura mostra i numeri; ?fissa tiene la risoluzione piena.
-const LIVELLI = [1, .85, .72, .6];
-export function creaRitmo(renderer, { misura, fissa }) {
-  const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), attese = [], libere = [], ultimi = [], passi = []; let liv = 0, su = 0, pausa = 0, aperta = null, mosso = 0, gpu = 0, scala = 1, buoni = 0, attesa = 240;
+const LIVELLI = [1, .8, .67, .58, .5]; // sotto l'uno l'immagine piena si ricostruisce dai fotogrammi prima (sale in resa.js)
+export function creaRitmo(renderer, { misura, fissa, leggero }) {
+  const gl = renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), attese = [], libere = [], ultimi = [], passi = []; let liv = leggero ? 2 : 0, su = 0, pausa = 0, aperta = null, mosso = 0, gpu = 0, scala = 1, buoni = 0, attesa = 240;
   const mediana = l => [...l].sort((a, b) => a - b)[l.length >> 1];
   const cambia = n => { liv = n; ultimi.length = 0; pausa = 20; buoni = 0; };
   function decidi(ms, obiettivo) { // ms del fotogramma alla scala di adesso

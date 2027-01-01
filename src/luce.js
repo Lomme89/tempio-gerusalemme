@@ -10,6 +10,14 @@ sost('opaque_fragment', 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
   gl_FragColor.a = 1. - clamp( dot( reflectedLight.directDiffuse + reflectedLight.directSpecular - primaSole, vec3( .2126, .7152, .0722 ) ) / max( dot( outgoingLight, vec3( .2126, .7152, .0722 ) ), 1e-4 ), 0., 1. );
 #endif`);
 
+// Quando la scena si disegna con meno punti (ritmo.js) le trame vanno lette più nitide, se no la ricostruzione in resa.js non ha dettaglio da recuperare.
+// three non conosce questo valore: lo si scrive nei programmi solo quando cambia.
+SC.map_pars_fragment += '\nuniform float nitore;'; sost('map_fragment', 'texture2D( map, vMapUv )', 'texture2D( map, vMapUv, nitore )'); SC.normal_fragment_maps = SC.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )', 'texture2D( normalMap, vNormalMapUv, nitore )');
+const fatti = new WeakMap();
+export function conNitore(renderer, v) { const gl = renderer.getContext(); let usato = false;
+  for (const { program, isReady } of renderer.info.programs) { if (!program || !isReady()) continue; let f = fatti.get(program); if (!f) { if (!v) continue; f = { u: gl.getUniformLocation(program, 'nitore'), v: 0 }; fatti.set(program, f); } if (f.v === v) continue; f.v = v; if (f.u) { renderer.state.useProgram(program); gl.uniform1f(f.u, v); usato = true; } }
+  return usato; }
+
 // Due mappe d'ombra per un solo sole: la seconda luce è nera, porta solo la mappa lontana e non si calcola (vedi ombraDi in invecchia.js)
 sost('lights_fragment_begin', '		directionalLight = directionalLights[ i ];', '		#if UNROLLED_LOOP_INDEX == 0\n		directionalLight = directionalLights[ i ];');
 { const c = SC.lights_fragment_begin, a = c.indexOf('directionalLightShadow = directionalLightShadows[ i ];'), b = c.indexOf('#endif', a), r = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );', d = c.indexOf(r, b); if (a < 0 || d < 0) throw new Error('shader delle luci cambiato');

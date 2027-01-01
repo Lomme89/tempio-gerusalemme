@@ -3,6 +3,7 @@
 // ne disegna nv, quella delle ombre nv + ns. Cambia solo "count", nessun dato viene ricaricato.
 import * as THREE from 'three';
 import { SFUMA } from './luce.js';
+import { coperto, osserva } from './orizzonti.js';
 export const tutte = new Set(); const piani = new THREE.Frustum(), larga = new THREE.PerspectiveCamera(), pm = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0);
 const ora = { x: 1e9, y: 0, z: 0, q: new THREE.Quaternion(), fov: 0, asp: 0, ombra: '' }, ox = new THREE.Vector3(), oy = new THREE.Vector3(), oz = new THREE.Vector3();
 let P = new Float32Array(20), or = 0, oc = new THREE.Vector3(), texel = .1;
@@ -29,14 +30,17 @@ export class Schiera {
     this.gradi = gradi.map(({ fino, max = N, parti }) => ({ f: fino, max: Math.min(N, max), v: new Int32Array(N), fv: new Float32Array(N), s: new Int32Array(N), nv: 0, ns: 0, ombra: parti.some(p => p[2]?.ombra !== false), mesh: parti.map(([origine, mat, o = {}]) => {
       (mat.defines ??= {}).SFUMA = ''; const geo = gemella(origine), n = Math.min(N, max), sf = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2), i = new THREE.InstancedMesh(geo, mat, n); i.castShadow = o.ombra !== false; i.receiveShadow = true; i.name = o.nome ?? ''; i.userData.colori = o.colori ?? colori; if (i.userData.colori) i.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); if (o.profondita) i.customDepthMaterial = o.profondita;
       geo.setAttribute('sfuma', sf); i.userData.sfuma = sf; i.userData.extra = Object.entries(o.extra ?? {}).map(([k, [src, w]]) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * w), w); geo.setAttribute(k, a); return [a, src, w]; }); gruppo.add(aggancia(i)); return i; }) }));
+    // Cima di ogni copia: la sfera che la contiene è troppo alta per capire se una casa la nasconde
+    let su = 0; for (const { parti } of gradi) for (const [geo] of parti) { geo.boundingBox ?? geo.computeBoundingBox(); su = Math.max(su, geo.boundingBox.max.y); } this.cime = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const q = i * 16, dritta = Math.abs(mm[q + 1]) + Math.abs(mm[q + 9]) < .2 * Math.abs(mm[q + 5]), sf = centri[i * 4 + 1] + centri[i * 4 + 3]; this.cime[i] = dritta && mm[q + 5] > 0 ? Math.min(sf, mm[q + 13] + su * mm[q + 5] + centri[i * 4 + 3] * .2 * (Math.abs(mm[q + 1]) + Math.abs(mm[q + 9]) > 1e-4)) : sf; }
     tutte.add(this);
   }
   passo(cx, cy, cz) {
-    const { centri: c, mm, gradi: G, N, fuori } = this, U = G.length - 1; for (const g of G) g.nv = g.ns = 0; let firma = 0;
-    const metti = (g, i, f) => { g.fv[g.nv] = f; g.v[g.nv++] = i; };
+    const { centri: c, mm, gradi: G, N, fuori } = this, U = G.length - 1; for (const g of G) g.nv = g.ns = 0; let firma = 0, tutto = 0;
+    const metti = (g, i, f) => { tutto = (Math.imul(tutto, 31) + i * 8 + (f ? f > 0 ? 1 : 2 : 0) + G.indexOf(g) * 131071) | 0; g.fv[g.nv] = f; g.v[g.nv++] = i; };
     for (let i = 0, k = 0; i < N; i++, k += 4) { if (fuori?.has(i)) continue; const x = c[k], y = c[k + 1], z = c[k + 2], r = c[k + 3], d = Math.sqrt((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2); let t = 0; while (t <= U && (d >= G[t].f + LARGO || G[t].nv + G[t].ns >= G[t].max)) t++; if (t > U) continue;
-      const g = G[t]; if (inVista(x, y, z, r)) { const passa = g.f < 1e5 && d > g.f * SFUMA - LARGO, dopo = passa && t < U && G[t + 1].nv + G[t + 1].ns < G[t + 1].max; if (passa && (dopo || t === U)) { metti(g, i, -g.f); if (dopo) metti(G[t + 1], i, g.f); firma = (firma * 31 + 7) | 0; } else metti(g, i, 0); } else if (g.ombra && inOmbra(x, y, z, r)) g.s[g.ns++] = i; else continue; firma = (firma * 31 + i * 4 + t) | 0; }
-    for (const g of G) this.scrivi(g); const cambia = firma !== this.firma; this.firma = firma; return cambia;
+      const g = G[t]; if (inVista(x, y, z, r) && !coperto(x, this.cime[i], z, r)) { const passa = g.f < 1e5 && d > g.f * SFUMA - LARGO, dopo = passa && t < U && G[t + 1].nv + G[t + 1].ns < G[t + 1].max; if (passa && (dopo || t === U)) { metti(g, i, -g.f); if (dopo) metti(G[t + 1], i, g.f); firma = (firma * 31 + 7) | 0; } else metti(g, i, 0); } else if (g.ombra && inOmbra(x, y, z, r)) { g.s[g.ns++] = i; tutto = (Math.imul(tutto, 31) + i * 8 + 5) | 0; } else continue; firma = (firma * 31 + i * 4 + t) | 0; }
+    if (tutto !== this.tutto) for (const g of G) this.scrivi(g); this.tutto = tutto; const cambia = firma !== this.firma; this.firma = firma; return cambia;
   }
   /** Porta nei buffer le copie elencate in un grado. */
   scrivi(g) {
@@ -44,12 +48,12 @@ export class Schiera {
       carica(m.instanceMatrix, n); if (b) carica(m.instanceColor, n); carica(sf, n); for (const [e] of m.userData.extra) carica(e, n); conta(m, g.nv, g.ns); }
   }
   /** Tutte le copie nel grado più semplice che fa ombra: per la mappa d'ombra lontana. */
-  tutteInOmbra() { let u = this.gradi.length - 1; while (u >= 0 && !this.gradi[u].ombra) u--; this.gradi.forEach((g, t) => { g.nv = g.ns = 0; if (t === u && this.gruppo.visible) for (let i = 0; i < this.N && g.ns < g.max; i++) if (!this.fuori?.has(i)) g.s[g.ns++] = i; this.scrivi(g); }); }
+  tutteInOmbra() { this.tutto = null; let u = this.gradi.length - 1; while (u >= 0 && !this.gradi[u].ombra) u--; this.gradi.forEach((g, t) => { g.nv = g.ns = 0; if (t === u && this.gruppo.visible) for (let i = 0; i < this.N && g.ns < g.max; i++) if (!this.fuori?.has(i)) g.s[g.ns++] = i; this.scrivi(g); }); }
 }
 /** Da chiamare a ogni fotogramma, dopo aver sistemato l'ombra. Restituisce 0 (nulla), 1 (ricalcolato) o 2 (serve ridisegnare le ombre). */
 export function aggiornaSchiere(cam, sole, dir, forza = false) {
   const p = cam.position, s = sole.shadow.camera, k = s.right + ',' + sole.target.position.toArray().map(v => v.toFixed(1)).join() + dir.x.toFixed(3) + dir.y.toFixed(3); const sposta = Math.hypot(p.x - ora.x, p.y - ora.y, p.z - ora.z), ombra = k !== ora.ombra;
-  if (!forza && !ombra && sposta < PASSO && Math.abs(ora.q.dot(cam.quaternion)) > GIRO && Math.abs(cam.fov - ora.fov) < 1.5 && cam.aspect === ora.asp) return 0;
+  const scopre = osserva(p); if (!forza && !ombra && sposta < PASSO && Math.abs(ora.q.dot(cam.quaternion)) > GIRO && Math.abs(cam.fov - ora.fov) < 1.5 && cam.aspect === ora.asp) { if (scopre && ora.x < 1e8) for (const t of tutte) if (t.gruppo.visible) t.passo(p.x, p.y, p.z); return +scopre; }
   ora.x = p.x; ora.y = p.y; ora.z = p.z; ora.q.copy(cam.quaternion); ora.fov = cam.fov; ora.asp = cam.aspect; ora.ombra = k;
   larga.fov = Math.min(150, cam.fov + 14); const tv = Math.tan(cam.fov * Math.PI / 360) * cam.aspect; larga.aspect = Math.tan(Math.min(1.45, Math.atan(tv) + .125)) / Math.tan(larga.fov * Math.PI / 360); larga.near = .1; larga.far = cam.far; larga.updateProjectionMatrix();
   piani.setFromProjectionMatrix(pm.multiplyMatrices(larga.projectionMatrix, cam.matrixWorldInverse)); piani.planes.filter((_, i) => i !== 5).forEach((q, i) => { P[i * 4] = q.normal.x; P[i * 4 + 1] = q.normal.y; P[i * 4 + 2] = q.normal.z; P[i * 4 + 3] = q.constant; });

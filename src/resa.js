@@ -7,8 +7,13 @@ const comune = `varying vec2 u; uniform sampler2D prof,col; uniform mat4 inv; un
   vec3 P(vec2 c){ vec4 q=inv*vec4(vec3(c,texture2D(prof,c).r)*2.-1.,1.); return q.xyz/q.w; }`;
 import { GLSL_LUCERNE, NOTTE } from './notte.js';
 import { GLSL_RAGGI } from './raggi.js';
+import { conNitore } from './luce.js';
 /** storia: fotogramma prima; spM: dallo spazio dell'occhio di adesso all'immagine di allora; spK: acceso; spS: seme, lucidità in movimento. */
 export const SPECCHI = { storia: { value: null }, spM: { value: new THREE.Matrix4() }, spK: { value: 0 }, spS: { value: new THREE.Vector2() } };
+const COLORI = `float Y(vec3 c){ return dot(c,vec3(.2126,.7152,.0722)); } vec3 T(vec3 c){ c=clamp(c,0.,1e4); return c/(1.+Y(c)); } vec3 iT(vec3 c){ return c/max(1.-Y(c),1e-4); }
+      vec3 yc(vec3 c){ return vec3(.25*c.r+.5*c.g+.25*c.b,.5*c.r-.5*c.b,-.25*c.r+.5*c.g-.25*c.b); } vec3 cy(vec3 c){ return vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z); }`;
+const STORIA = `vec3 storia(vec2 q){ vec2 s=q/px,c=floor(s-.5)+.5,f=s-c,a=f*(-.5+f*(1.-.5*f)),b=1.+f*f*(-2.5+1.5*f),d=f*(.5+f*(2.-1.5*f)),e=f*f*(-.5+.5*f),g=b+d; vec2 p0=(c-1.)*px,p3=(c+2.)*px,p1=(c+d/g)*px;
+        vec4 r=vec4(texture2D(vecchio,vec2(p1.x,p0.y)).rgb,1.)*g.x*a.y+vec4(texture2D(vecchio,vec2(p0.x,p1.y)).rgb,1.)*a.x*g.y+vec4(texture2D(vecchio,p1).rgb,1.)*g.x*g.y+vec4(texture2D(vecchio,vec2(p3.x,p1.y)).rgb,1.)*e.x*g.y+vec4(texture2D(vecchio,vec2(p1.x,p3.y)).rgb,1.)*g.x*e.y; return max(r.rgb/r.a,0.); }`; // Catmull-Rom in cinque letture
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 export const FERMI = 72; // fotogrammi accumulati a camera ferma
 
@@ -18,9 +23,9 @@ export class Resa extends Pass {
     const H = { type: THREE.HalfFloatType, depthBuffer: false };
     // Un gruppo di immagini per ogni risoluzione interna in uso (ritmo.js): si passa dall'una all'altra senza crearle ogni volta
     // rm: occlusione a mezza risoluzione, in movimento; rg: geometria a mezza risoluzione; rv: fasci di luce a mezza risoluzione
-    this.nuove = () => ({ rs: new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: leggero ? 2 : 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) }), ra: new THREE.WebGLRenderTarget(1, 1, H), rm: new THREE.WebGLRenderTarget(1, 1, H), rc: new THREE.WebGLRenderTarget(1, 1, H), rv: new THREE.WebGLRenderTarget(1, 1, H),
-      h: [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { ...H, type: THREE.FloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })), rg: new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }) });
-    this.livelli = { 1: this.nuove() }; Object.assign(this, this.livelli[1]); this.scala = 1; this.pxFuori = { value: new THREE.Vector2() }; this.w0 = this.h0 = 1; this.ponte = null;
+    this.nuove = () => ({ rs: new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: leggero ? 2 : 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) }), ra: new THREE.WebGLRenderTarget(1, 1, H), rm: new THREE.WebGLRenderTarget(1, 1, H), rc: new THREE.WebGLRenderTarget(1, 1, H), rv: new THREE.WebGLRenderTarget(1, 1, H), rg: new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }) });
+    this.h = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { ...H, type: THREE.FloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })); // la storia è sempre a piena risoluzione
+    this.livelli = { 1: this.nuove() }; Object.assign(this, this.livelli[1]); this.scala = 1; this.pxFuori = { value: new THREE.Vector2() }; this.w0 = this.h0 = 1;
     const un = { prof: { value: this.rs.depthTexture }, col: { value: this.rs.texture }, inv: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() }, seme: { value: 0 } };
     const mat = (uniforms, fragmentShader, extra = {}) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { ...un, ...uniforms }, vertexShader: vert, fragmentShader: comune + fragmentShader, ...extra });
     // Geometria a mezza risoluzione per i campioni: normale (xyz) e profondità lineare (w); un campione = una sola lettura
@@ -88,18 +93,29 @@ export class Resa extends Pass {
     this.acc = mat({ vecchio: { value: null }, nuovo: { value: this.rc.texture }, peso: { value: 1 } }, `uniform sampler2D vecchio,nuovo; uniform float peso; void main(){ vec4 n=texture2D(nuovo,u); if(!(n.r<1e4&&n.g<1e4&&n.b<1e4)) n=vec4(0.,0.,0.,1.); gl_FragColor=peso>=1.?n:mix(texture2D(vecchio,u),n,peso); }`);
     // In movimento: il fotogramma prima, riportato al posto giusto dalla profondità (la scena è ferma, si muove solo l'occhio)
     this.moto = mat({ vecchio: { value: null }, nuovo: { value: this.rc.texture }, ora: { value: new THREE.Matrix4() }, allora: { value: new THREE.Matrix4() } }, `uniform sampler2D vecchio,nuovo; uniform mat4 ora,allora;
-      float Y(vec3 c){ return dot(c,vec3(.2126,.7152,.0722)); } vec3 T(vec3 c){ c=clamp(c,0.,1e4); return c/(1.+Y(c)); } vec3 iT(vec3 c){ return c/max(1.-Y(c),1e-4); }
-      vec3 yc(vec3 c){ return vec3(.25*c.r+.5*c.g+.25*c.b,.5*c.r-.5*c.b,-.25*c.r+.5*c.g-.25*c.b); } vec3 cy(vec3 c){ return vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z); }
-      vec3 storia(vec2 q){ vec2 s=q/px,c=floor(s-.5)+.5,f=s-c,a=f*(-.5+f*(1.-.5*f)),b=1.+f*f*(-2.5+1.5*f),d=f*(.5+f*(2.-1.5*f)),e=f*f*(-.5+.5*f),g=b+d; vec2 p0=(c-1.)*px,p3=(c+2.)*px,p1=(c+d/g)*px;
-        vec4 r=vec4(texture2D(vecchio,vec2(p1.x,p0.y)).rgb,1.)*g.x*a.y+vec4(texture2D(vecchio,vec2(p0.x,p1.y)).rgb,1.)*a.x*g.y+vec4(texture2D(vecchio,p1).rgb,1.)*g.x*g.y+vec4(texture2D(vecchio,vec2(p3.x,p1.y)).rgb,1.)*e.x*g.y+vec4(texture2D(vecchio,vec2(p1.x,p3.y)).rgb,1.)*g.x*e.y; return max(r.rgb/r.a,0.); }
+      ${COLORI} ${STORIA}
       void main(){ vec4 n=texture2D(nuovo,u); if(!(n.r<1e4&&n.g<1e4&&n.b<1e4)) n=vec4(0.,0.,0.,1.);
         float d=1.,mx=0.; vec2 v=u; vec3 m=vec3(0.),q=vec3(0.),x=yc(T(n.rgb)); for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){ vec2 o=u+vec2(i,j)*px; float e=texture2D(prof,o).r; if(e<d){ d=e; v=o; } vec3 cn=texture2D(nuovo,o).rgb; mx=max(mx,Y(min(cn,vec3(1e4)))); vec3 c=yc(T(cn)); m+=c; q+=c*c; }
         vec3 p=P(v); vec4 a=ora*vec4(p,1.),b=allora*vec4(p,1.); vec2 w=u+(b.xy/b.w-a.xy/a.w)*.5; if(b.w<=0.||w.x<0.||w.y<0.||w.x>1.||w.y>1.){ gl_FragColor=n; return; }
         m/=9.; vec3 s=sqrt(max(q/9.-m*m,0.))*1.25+1e-4,h=yc(T(storia(w))),r=(h-m)/s; float k=max(abs(r.x),max(abs(r.y),abs(r.z))); if(k>1.) h=m+(h-m)/k;
         float dietro=texture2D(vecchio,w).a,peso=mix(.1,.35,smoothstep(.04,.15,abs(dietro-b.w)/max(b.w,.1))); vec3 f=max(iT(cy(mix(h,x,peso))),0.); f*=min(1.,mx/max(Y(f),1e-4)); gl_FragColor=vec4(f,n.a); } // mai più luminoso dei vicini: vicino al bianco l'inversa di T esplode`);
+    // Ricostruzione: la scena è disegnata con meno punti, spostati ogni volta di una frazione; qui ogni punto pieno raccoglie i vicini, pesati per
+    // distanza, e si fida di loro tanto più quanto gli cadono vicino. Il resto lo dà la storia, tenuta entro i colori visti adesso.
+    // Principio di TAAU e SGSR 2 (github.com/SnapdragonGameStudios/snapdragon-gsr), scritto per questa scena ferma
+    this.sale = mat({ vecchio: { value: null }, nuovo: { value: null }, ora: { value: new THREE.Matrix4() }, allora: { value: new THREE.Matrix4() }, scarto: { value: new THREE.Vector2() }, fattore: { value: 1 }, fidati: { value: 1 }, pxF: this.pxFuori }, `uniform sampler2D vecchio,nuovo; uniform mat4 ora,allora; uniform vec2 scarto,pxF; uniform float fattore,fidati; ${COLORI}
+      ${STORIA.replaceAll('px', 'pxF')}
+      void main(){ vec2 t=(u-scarto)/px-.5,c=floor(t+.5); ivec2 lim=textureSize(nuovo,0)-1; float d=1.,mx=0.,W=0.,Wl=0.,al=0.,da=9.; ivec2 v=ivec2(c); vec3 m=vec3(0.),q=vec3(0.),x=vec3(0.),xl=vec3(0.),mi=vec3(1e5),ma=vec3(-1e5);
+        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){ ivec2 o=clamp(ivec2(c)+ivec2(i,j),ivec2(0),lim); vec4 n=texelFetch(nuovo,o,0); if(!(n.r<1e4&&n.g<1e4&&n.b<1e4)) n=vec4(0.,0.,0.,1.); float e=texelFetch(prof,o,0).r; if(e<d){ d=e; v=o; }
+          vec2 r=c+vec2(i,j)-t; float l=dot(r,r),k=exp(-(fidati>.5?2.3/(fattore*fattore):2.3)*l); if(l<da){ da=l; al=n.a; } vec3 y=yc(T(n.rgb)); x+=y*k; W+=k; float kl=exp(-2.3*l); xl+=y*kl; Wl+=kl; m+=y; q+=y*y; mi=min(mi,y); ma=max(ma,y); mx=max(mx,Y(n.rgb)); }
+        xl/=Wl; x=clamp(x/max(W,1e-6),mi,ma); vec3 p=P((vec2(v)+.5)*px); vec4 a=ora*vec4(p,1.),b=allora*vec4(p,1.); vec2 w=u+(b.xy/b.w-a.xy/a.w)*.5; vec3 f;
+        if(fidati<.5||b.w<=0.||w.x<0.||w.y<0.||w.x>1.||w.y>1.) f=max(iT(cy(xl)),0.);
+        else { m/=9.; vec3 s=sqrt(max(q/9.-m*m,0.))*2.5+1e-4,h=yc(T(storia(w))),r=(h-m)/s; float k=max(abs(r.x),max(abs(r.y),abs(r.z))); if(k>1.) h=m+(h-m)/k;
+          float vicino=exp(-3.5*da/(fattore*fattore)),dietro=texture2D(vecchio,w).a,nuovoQui=smoothstep(.04,.15,(b.w-dietro)/max(b.w,.1)); f=max(iT(cy(mix(mix(h,x,mix(.012,.3,vicino)),xl,nuovoQui*.6))),0.); }
+        f*=min(1.,mx/max(Y(f),1e-4)); gl_FragColor=vec4(f,al); }`);
     this.VP = new THREE.Matrix4(); this.passi = 0; this.campioni = leggero ? { mosso: [1, 4], fermo: [1, 4] } : { mosso: [2, 4], fermo: [2, 4] }; // [fette, passi per lato]: uguali, se no fra le foglie l'ombra cambia appena ci si ferma this.tempo = true; this.visto = false;
     // In movimento la storia ammorbidisce un poco: nitidezza limitata ai colori vicini, senza aloni e fuori dall'accumulo
-    this.fine = mat({ img: { value: null }, nitido: { value: 0 } }, `uniform sampler2D img; uniform float nitido;
+    this.fine = mat({ img: { value: null }, nitido: { value: 0 }, pxF: this.pxFuori }, `uniform sampler2D img; uniform float nitido; uniform vec2 pxF;
+#define px pxF
       void main(){ vec2 v=u-.5; vec4 c4=texture2D(img,u); vec3 c=c4.rgb;
         // L'aria sparpaglia anche il dettaglio fine: meno di un pixel, e solo oltre qualche centinaio di metri
         float lo=c4.a<8950.?smoothstep(350.,2600.,c4.a):0.; if(lo>0.){ vec4 s=vec4(c,1.); for(int i=0;i<4;i++){ vec2 o=(i<2?vec2(float(i)*2.-1.,.4):vec2(-.4,float(i)*2.-5.))*px*.9; vec4 q=texture2D(img,u+o); s+=vec4(q.rgb,1.)*(q.a>c4.a*.7&&q.a<8950.?lo:0.); } c=s.rgb/s.a; }
@@ -107,36 +123,37 @@ export class Resa extends Pass {
         gl_FragColor=vec4(c*(1.-.28*dot(v,v)),1.); }`);
     this.quad = new FullScreenQuad(this.ao); this.un = un; this.scenaFumo = new THREE.Scene(); this.scenaFumo.add(fumo); fumo.material.uniforms.prof = un.prof; fumo.material.uniforms.px = this.pxFuori; fumo.material.uniforms.inv = un.inv;
   }
-  setSize(w, h) { w = Math.floor(w); h = Math.floor(h); this.w0 = w; this.h0 = h; this.pxFuori.value.set(1 / w, 1 / h); for (const k of Object.keys(this.livelli)) if (+k !== 1) { this.butta(this.livelli[k]); delete this.livelli[k]; } this.misura(this.livelli[1], w, h); this.usa(1); this.ponte = null; this.n = 0; this.visto = false; }
+  setSize(w, h) { w = Math.floor(w); h = Math.floor(h); this.w0 = w; this.h0 = h; this.pxFuori.value.set(1 / w, 1 / h); for (const k of Object.keys(this.livelli)) if (+k !== 1) { this.butta(this.livelli[k]); delete this.livelli[k]; } this.misura(this.livelli[1], w, h); for (const r of this.h) r.setSize(w, h); this.usa(1); this.n = 0; this.visto = false; }
   butta(l) { l.rs.depthTexture.dispose(); for (const r of Object.values(l).flat()) r.dispose(); }
-  misura(l, w, h) { for (const r of [l.rs, l.ra, l.rc, ...l.h]) r.setSize(w, h); for (const r of [l.rm, l.rg, l.rv]) r.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); }
-  usa(s) { const l = this.livelli[s]; this.livelli[this.scala] && (this.livelli[this.scala].h = this.h); Object.assign(this, l); this.scala = s; this.w = l.rs.width; this.hh = l.rs.height; this.un.px.value.set(1 / this.w, 1 / this.hh); this.un.prof.value = l.rs.depthTexture; this.un.col.value = l.rs.texture; this.ao.uniforms.geom.value = l.rg.texture; this.acc.uniforms.nuovo.value = this.moto.uniforms.nuovo.value = l.rc.texture; this.mix.uniforms.fasci.value = l.rv.texture; this.mix.uniforms.pxAo2.value.set(2 / this.w, 2 / this.hh); }
+  misura(l, w, h) { for (const r of [l.rs, l.ra, l.rc]) r.setSize(w, h); for (const r of [l.rm, l.rg, l.rv]) r.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); }
+  usa(s) { const l = this.livelli[s]; Object.assign(this, l); this.scala = s; this.w = l.rs.width; this.hh = l.rs.height; this.un.px.value.set(1 / this.w, 1 / this.hh); this.un.prof.value = l.rs.depthTexture; this.un.col.value = l.rs.texture; this.ao.uniforms.geom.value = l.rg.texture; this.acc.uniforms.nuovo.value = this.moto.uniforms.nuovo.value = l.rc.texture; this.mix.uniforms.fasci.value = l.rv.texture; this.mix.uniforms.pxAo2.value.set(2 / this.w, 2 / this.hh); }
   /** Cambia la risoluzione interna; la storia passa dall'una all'altra. Vero se è cambiata. */
   conScala(s) { if (s === this.scala) return false; if (!this.livelli[s]) { for (const k of Object.keys(this.livelli)) if (+k !== 1 && +k !== this.scala) { this.butta(this.livelli[k]); delete this.livelli[k]; } this.misura(this.livelli[s] = this.nuove(), Math.round(this.w0 * s), Math.round(this.h0 * s)); }
-    this.ponte = this.visto ? this.h[0].texture : null; this.usa(s); this.n = 0; return true; }
+    this.usa(s); this.n = 0; return true; }
   /** Acqua: si disegna dopo l'accumulo, sull'immagine già pulita; ne legge colore e profondità per rifrazione e riflessi. */
   conAcqua(scena, mat, attiva) { this.scenaAcqua = scena; this.acquaAttiva = attiva; Object.assign(mat.uniforms, { prof: this.un.prof, col: this.un.col, inv: this.un.inv, px: this.pxFuori, cieloAria: this.mix.uniforms.cieloAria, pro: { value: new THREE.Matrix4() } }); this.matAcqua = mat; }
   conNubi(u) { for (const k of ['noiseMap', 'cloudCoverage', 'cloudScale', 'cloudElevation']) this.mix.uniforms[k] = u[k]; }
   conLuci(mappa, fuoco) { const u = this.mix.uniforms; u.lucerne.value = mappa; u.fuocoP.value.copy(fuoco); }
   /** Fasci di sole nella stanza in cui si trova l'occhio: r = { b: scatola, incenso, forza } oppure null. */
   raggi(r, sole) { const u = this.fasci.uniforms; u.quantoRaggi.value = r && sole.shadow.map ? r.forza : 0; if (!r) return; u.rb0.value.fromArray(r.b); u.rb1.value.fromArray(r.b, 3); u.incenso.value.set(...(r.incenso ?? [0, 0, 0, 0])); u.luceR.value.copy(sole.color).multiplyScalar(sole.intensity); u.mappaR.value = sole.shadow.map?.depthTexture ?? null; u.matR.value = sole.shadow.matrix; }
-  dispose() { for (const l of Object.values(this.livelli)) this.butta(l); }
+  dispose() { for (const r of this.h) r.dispose(); for (const l of Object.values(this.livelli)) this.butta(l); }
   /** Spostamento di meno di un pixel e del sole entro il suo disco, da chiamare prima del rendering. */
   tremolio() { const i = this.n; return i ? [halton(i, 2) - .5, halton(i, 3) - .5, Math.sqrt(halton(i, 5)) * .0062, halton(i, 7) * 6.2832] : [0, 0, 0, 0]; }
   passo(r, m, dove) { this.quad.material = m; r.setRenderTarget(dove); this.quad.render(r); }
   render(r, scrivi) {
     const cam = this.camera, autoC = r.autoClear;
     if (this.n < FERMI) {
-      const segue = !this.n && this.tempo, k = this.passi++ % 8 + 1, [jx, jy] = segue ? [halton(k, 2) - .5, halton(k, 3) - .5] : this.tremolio(); cam.clearViewOffset(); this.moto.uniforms.ora.value.copy(cam.projectionMatrix); if (this.n || segue) cam.setViewOffset(this.w, this.hh, jx, jy, this.w, this.hh); else cam.clearViewOffset();
+      const ricostruisce = this.scala < 1 && this.tempo, segue = (!this.n || ricostruisce) && this.tempo, k = this.passi++ % Math.ceil(8 / this.scala ** 2) + 1, // meno punti, più posizioni diverse prima di ripetersi
+         [jx, jy] = segue ? [halton(k, 2) - .5, halton(k, 3) - .5] : this.tremolio(); cam.clearViewOffset(); this.moto.uniforms.ora.value.copy(cam.projectionMatrix); if (this.n || segue) cam.setViewOffset(this.w, this.hh, jx, jy, this.w, this.hh); else cam.clearViewOffset();
       this.un.inv.value.copy(cam.projectionMatrixInverse); const sm = segue ? k : this.passi % 720; /* avanza anche quando n è trattenuto (sonde al lavoro), se no la grana si fissa */ this.un.seme.value = sm; this.mix.uniforms.pro.value.copy(cam.projectionMatrix); this.ao.uniforms.scala.value = cam.projectionMatrix.elements[5] / 2;
       // Riflessi: il fotogramma prima, visto con l'occhio di allora
-      const prima = this.ponte ?? this.h[0].texture; SPECCHI.storia.value = prima; SPECCHI.spK.value = this.visto && this.specchi ? 1 : 0; SPECCHI.spM.value.multiplyMatrices(this.VP, cam.matrixWorld); SPECCHI.spS.value.set(sm, .4);
-      r.setRenderTarget(this.rs); r.clear(); r.render(this.scena, cam); SPECCHI.spK.value = 0;
-      const mosso = !this.n, dove = mosso ? this.rm : this.ra; [this.ao.uniforms.fette.value, this.ao.uniforms.passi.value] = mosso ? this.campioni.mosso : this.campioni.fermo; this.passo(r, this.geo, this.rg); this.mix.uniforms.ao.value = dove.texture; this.mix.uniforms.pxAo.value.copy(this.un.px.value).multiplyScalar(mosso ? 2 : 1); this.passo(r, this.ao, dove);
+      const prima = this.h[0].texture; SPECCHI.storia.value = prima; SPECCHI.spK.value = this.visto && this.specchi ? 1 : 0; SPECCHI.spM.value.multiplyMatrices(this.VP, cam.matrixWorld); SPECCHI.spS.value.set(sm, .4);
+      conNitore(r, ricostruisce ? Math.log2(this.scala) - .25 : 0); r.setRenderTarget(this.rs); r.clear(); r.render(this.scena, cam); SPECCHI.spK.value = 0;
+      const mosso = !this.n || segue, dove = mosso ? this.rm : this.ra; [this.ao.uniforms.fette.value, this.ao.uniforms.passi.value] = mosso ? this.campioni.mosso : this.campioni.fermo; this.passo(r, this.geo, this.rg); this.mix.uniforms.ao.value = dove.texture; this.mix.uniforms.pxAo.value.copy(this.un.px.value).multiplyScalar(mosso ? 2 : 1); this.passo(r, this.ao, dove);
       this.mix.uniforms.mondo.value.copy(cam.matrixWorld); this.mix.uniforms.occhioY.value = cam.position.y; if (this.mix.uniforms.quantoRaggi.value > 0) this.passo(r, this.fasci, this.rv); this.passo(r, this.mix, this.rc);
-      if (segue && this.visto) { this.moto.uniforms.allora.value.multiplyMatrices(this.VP, cam.matrixWorld); this.moto.uniforms.vecchio.value = prima; this.passo(r, this.moto, this.h[1]); } else {
+      if (segue && (this.visto || ricostruisce)) { const m = ricostruisce ? this.sale : this.moto, u = m.uniforms; u.allora.value.multiplyMatrices(this.VP, cam.matrixWorld); u.ora.value.copy(this.moto.uniforms.ora.value); u.vecchio.value = prima; if (ricostruisce) { u.nuovo.value = this.rc.texture; u.scarto.value.set(jx / this.w, -jy / this.hh); u.fattore.value = this.scala; u.fidati.value = this.visto ? 1 : 0; } this.passo(r, m, this.h[1]); } else {
       this.acc.uniforms.peso.value = 1 / (this.n + 1); this.acc.uniforms.vecchio.value = this.h[0].texture; this.passo(r, this.acc, this.h[1]); }
-      this.h.reverse(); this.visto = true; this.ponte = null; this.VP.multiplyMatrices(this.moto.uniforms.ora.value, cam.matrixWorldInverse);
+      this.h.reverse(); this.visto = true; this.VP.multiplyMatrices(this.moto.uniforms.ora.value, cam.matrixWorldInverse);
       cam.clearViewOffset(); this.un.inv.value.copy(cam.projectionMatrixInverse); this.n++;
     }
     this.fine.uniforms.nitido.value = this.tempo ? .22 * Math.max(0, 1 - (this.n - 1) / 8) : 0; this.fine.uniforms.img.value = this.h[0].texture; this.passo(r, this.fine, scrivi);

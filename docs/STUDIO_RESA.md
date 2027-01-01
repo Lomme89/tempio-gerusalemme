@@ -146,3 +146,11 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - **Pietra bagnata** attorno al Mare e ai carrelli: più scura, più lucida, liscia dove l'acqua ristagna. Principio da Lagarde, Water drop 3b [ricerca]; i valori sono scelti a occhio.
 - **Penombra:** non serviva. Da fermi il sole viene già spostato entro il suo disco a ogni fotogramma.
 - **Corretto:** mentre le sonde lavorano `n` resta fermo, e con esso il seme casuale: la grana dei riflessi si fissava. Ora il seme avanza sempre.
+
+## Ricostruzione e occlusione (2 gennaio 2027)
+
+- **Ricostruzione (`sale` in `src/resa.js`):** in movimento la scena si disegna all'80, 67, 58 o 50% per lato; la storia resta a piena risoluzione e raccoglie punti spostati ogni volta di una frazione (fino a 32 posizioni). Principio di TAAU e di SGSR 2 di Qualcomm (https://github.com/SnapdragonGameStudios/snapdragon-gsr, [letto il README]), codice nostro. Da fermi tutto come prima.
+- **Trame:** con meno punti si leggono livelli più nitidi (`nitore`), scritto nei programmi solo quando cambia.
+- **Misura** (via software, 384×240, strada, in movimento, al 50%): errore 2,14 contro 2,77 senza storia; dettaglio 2,67 contro 2,32 (immagine ferma: 3,87). A piena risoluzione l'errore in movimento è 1,28.
+- **Orizzonti (`src/orizzonti.js`):** da Downs, Akenine-Möller, Séquin, "Occlusion Horizons for Driving Through Urban Scenery", I3D 2001 [ricerca, solo riassunto]. Nascondono solo case e terreno; mura e palazzi non contano ancora come ostacoli. Si guarda anche da 1,1 m più avanti nel verso in cui si cammina, così dietro gli angoli nulla compare in ritardo.
+- **Misura:** su 36 punti nelle vie, triangoli delle schiere circa -45%, zero punti visibili tolti per errore (con la posizione falsata apposta il controllo li trova). Ricalcolo dell'orizzonte: circa 2 ms ogni metro percorso.

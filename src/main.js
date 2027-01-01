@@ -259,7 +259,7 @@ $('#altro-punto').onclick = $('#altro-tocco').onclick = () => { const { x, z, gi
 addEventListener('keydown', e => { if (e.key === 'Escape' && !cammina && !(e.target.tagName === 'INPUT' && e.target.type === 'search')) chiudi(); });
 
 // ---- Ciclo
-const ritmo = creaRitmo(renderer, { misura: parametri.has('misura'), fissa: parametri.has('fissa') }); let primaF = 0;
+const ritmo = creaRitmo(renderer, { misura: parametri.has('misura'), fissa: parametri.has('fissa'), leggero: leggero || matchMedia('(pointer: coarse)').matches }); let primaF = 0;
 let esposizione = espGiorno; const posa = new Array(18).fill(0), posaPrima = new Array(18).fill(0), lato1 = new THREE.Vector3(), lato2 = new THREE.Vector3();
 const orologio = new THREE.Timer(), ease = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 renderer.domElement.addEventListener('pointerdown', () => (volo = null)); renderer.domElement.addEventListener('wheel', () => (volo = null), { passive: true });
