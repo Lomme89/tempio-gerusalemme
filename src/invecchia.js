@@ -66,6 +66,8 @@ export const attraversa = (forza, margine, tinta, avvolge = .25) => `
     if ( ${TRASPARENZE} ) primaSole += passa + .5 * max( reflectedLight.directDiffuse - primaSole, 0. );
     reflectedLight.directDiffuse += passa;
   #endif`;
+/** Materiali che non stanno mai dentro i palazzi: niente conti sulla luce delle sale (interni.js). */
+export const fuoriSale = mat => { (mat.defines ??= {}).SENZA_SALE = ''; return mat; };
 /** Teli e tende: controluce si accendono. */
 export function telo(mat, forza = .45, margine = .35) {
   if (!TRASPARENZE) return mat; const prima = mat.onBeforeCompile, chiave = mat.customProgramCacheKey();
@@ -73,7 +75,14 @@ export function telo(mat, forza = .45, margine = .35) {
   mat.customProgramCacheKey = () => chiave + 'telo' + forza; return mat;
 }
 
+// Rumore: i valori ai nodi stanno in una texture 3D che si ripete ogni 64; la scheda li interpola in una lettura sola invece di otto calcoli.
+export const RUMORE3 = { value: (() => { const n = 64, d = new Uint16Array(n ** 3); let s = 20260101; for (let i = 0; i < d.length; i++) { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; d[i] = THREE.DataUtils.toHalfFloat(((s ^ s >>> 13) >>> 0) / 4294967296); }
+  const t = new THREE.Data3DTexture(d, n, n, n); Object.assign(t, { format: THREE.RedFormat, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, unpackAlignment: 1, needsUpdate: true }); return t; })() };
 export const RUMORE = `
+  uniform sampler3D rumore3;
+  float N3( vec3 p ){ vec3 i = floor( p ), f = p - i; return texture( rumore3, ( i + f * f * ( 3. - 2. * f ) + .5 ) / 64. ).r; }`;
+/** Lo stesso rumore senza texture, per i materiali che ne usano già 16 (il massimo su molte schede). */
+export const RUMORE_CALCOLATO = `
   float H3( vec3 p ){ p = fract( p * .1031 ); p += dot( p, p.zyx + 31.32 ); return fract( ( p.x + p.y ) * p.z ); }
   float N3( vec3 p ){ vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f );
     return mix( mix( mix( H3( i ), H3( i + vec3( 1, 0, 0 ) ), f.x ), mix( H3( i + vec3( 0, 1, 0 ) ), H3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( H3( i + vec3( 0, 0, 1 ) ), H3( i + vec3( 1, 0, 1 ) ), f.x ), mix( H3( i + vec3( 0, 1, 1 ) ), H3( i + 1. ), f.x ), f.y ), f.z ); }`;
@@ -110,7 +119,7 @@ const parallasse = r => `
 export function invecchia(mat) {
   const t = TIPI[mat.name]; if (!t) return mat;
   const f = v => Number(v ?? 0).toFixed(4);
-  mat.onBeforeCompile = s => {
+  mat.onBeforeCompile = s => { s.uniforms.rumore3 = RUMORE3;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPm; varying float vYl;').replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 q = vec4( transformed, 1. );
       #ifdef USE_INSTANCING
@@ -146,7 +155,7 @@ export function invecchia(mat) {
   return mat;
 }
 /** Fogliame: la luce attraversa le foglie e il cielo non vi si specchia. */
-export function fogliame(mat, forza = .55) {
+export function fogliame(mat, forza = .55) { fuoriSale(mat);
   mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>' + attraversa(forza, .25, [1.15, 1.1, .55], .2)); };
   mat.customProgramCacheKey = () => 'foglie' + forza; mat.envMapIntensity = .6; return mat;
 }

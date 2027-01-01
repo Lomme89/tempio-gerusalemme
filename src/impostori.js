@@ -44,7 +44,7 @@ export const quadro = new THREE.PlaneGeometry(2, 2);
 /** Materiali di un modello: [visibile, profondità per le ombre], o null se non è stato fotografato. */
 export function materiali(atl, n) {
   const v = atl?.sfere[n]; if (!v) return null; const { tipo, strato, sfera } = v, A = atl[tipo], P = tipo === 'persone', F = tipo === 'piante', un = { vedute: { value: A.vedute }, forme: { value: A.forme }, materie: { value: A.materie }, strato: { value: strato }, sfera: { value: new THREE.Vector4(...sfera) } };
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: F ? .7 : 1, shadowSide: THREE.DoubleSide, name: 'impostor' }), d = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); Object.assign(m.defines, PARTE[tipo], { IMPOSTORE: '' }); d.defines = { ...PARTE[tipo] };
+  const m = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: F ? .7 : 1, shadowSide: THREE.DoubleSide, name: 'impostor' }), d = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); Object.assign(m.defines, PARTE[tipo], { IMPOSTORE: '' }, F ? { SENZA_SALE: '' } : {}); d.defines = { ...PARTE[tipo] };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, un); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + testaV + (P ? '\nattribute vec3 manto; attribute float incarnato; varying vec4 vTinte;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + corpoV + (P ? 'vTinte = vec4( manto, incarnato );' : ''));
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + testaF + (P ? '\nvarying vec4 vTinte;' : ''))
       .replace('#include <map_fragment>', `impostore(); vec3 vC = diffuseColor.rgb; diffuseColor.rgb = iC.rgb;

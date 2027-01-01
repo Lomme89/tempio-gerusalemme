@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { finestre } from './notte.js';
-import { invecchia, telo, RUMORE } from './invecchia.js';
+import { invecchia, telo, fuoriSale, RUMORE, RUMORE3 } from './invecchia.js';
 
 import { texturaViva, sdoppia } from './flusso.js';
 
@@ -56,10 +56,11 @@ export const M = {
 telo(M.telo, .3); telo(M.tenda, .35); telo(M.frasche, .18, .3);
 // Copie per l'edificio: solo queste vengono tagliate dallo spaccato
 // Braci: cenere e carbone con fessure incandescenti
-M.brace.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPm;').replace('#include <project_vertex>', '#include <project_vertex>\nvPm = ( modelMatrix * vec4( transformed, 1. ) ).xyz;');
+M.brace.onBeforeCompile = s => { s.uniforms.rumore3 = RUMORE3; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPm;').replace('#include <project_vertex>', '#include <project_vertex>\nvPm = ( modelMatrix * vec4( transformed, 1. ) ).xyz;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPm;' + RUMORE).replace('#include <emissivemap_fragment>', `float a = N3( vPm * 5. ) * .6 + N3( vPm * 13. ) * .4, b = abs( N3( vPm * 8. + 40. ) - .5 ) * 2.; float f = smoothstep( .28, .0, b ) * smoothstep( .35, .7, a );
     diffuseColor.rgb = mix( vec3( .02, .017, .015 ), vec3( .30, .28, .26 ), smoothstep( .5, .75, N3( vPm * 21. ) * .5 + a * .5 ) );
     totalEmissiveRadiance = vec3( 1., .33, .03 ) * ( f * 3.2 + .25 * smoothstep( .45, .8, a ) );`); };
+for (const k of ['muroCasa', 'pietrame', 'tettoCasa', 'trave', 'frasche', 'buioCasa', 'scorza', 'greto', 'roccia']) fuoriSale(M[k]);
 export const taglio = new THREE.Plane(new THREE.Vector3(0, 0, -1), 100);
 for (const k of ['pietra', 'oro', 'intaglio', 'cedro']) {
   const m = invecchia(M[k].clone()); m.clippingPlanes = [taglio]; m.clipShadows = true; m.side = THREE.DoubleSide; M[k + 'C'] = m;

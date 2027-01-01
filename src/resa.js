@@ -7,21 +7,23 @@ const comune = `varying vec2 u; uniform sampler2D prof,col; uniform mat4 inv; un
   vec3 P(vec2 c){ vec4 q=inv*vec4(vec3(c,texture2D(prof,c).r)*2.-1.,1.); return q.xyz/q.w; }`;
 import { GLSL_LUCERNE, NOTTE } from './notte.js';
 import { GLSL_RAGGI } from './raggi.js';
+/** storia: fotogramma prima; spM: dallo spazio dell'occhio di adesso all'immagine di allora; spK: acceso; spS: seme, lucidità in movimento. */
+export const SPECCHI = { storia: { value: null }, spM: { value: new THREE.Matrix4() }, spK: { value: 0 }, spS: { value: new THREE.Vector2() } };
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 export const FERMI = 72; // fotogrammi accumulati a camera ferma
 
 export class Resa extends Pass {
   constructor(scena, camera, fumo, leggero) {
-    super(); Object.assign(this, { scena, camera, fumo, leggero, n: 0 });
+    super(); Object.assign(this, { scena, camera, fumo, leggero, n: 0, specchi: !leggero });
     const H = { type: THREE.HalfFloatType, depthBuffer: false };
-    this.rs = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: leggero ? 2 : 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
-    // rm: occlusione a mezza risoluzione, in movimento
-    this.ra = new THREE.WebGLRenderTarget(1, 1, H); this.rm = new THREE.WebGLRenderTarget(1, 1, H); this.rc = new THREE.WebGLRenderTarget(1, 1, H);
-    this.h = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { ...H, type: THREE.FloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }));
+    // Un gruppo di immagini per ogni risoluzione interna in uso (ritmo.js): si passa dall'una all'altra senza crearle ogni volta
+    // rm: occlusione a mezza risoluzione, in movimento; rg: geometria a mezza risoluzione; rv: fasci di luce a mezza risoluzione
+    this.nuove = () => ({ rs: new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: leggero ? 2 : 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) }), ra: new THREE.WebGLRenderTarget(1, 1, H), rm: new THREE.WebGLRenderTarget(1, 1, H), rc: new THREE.WebGLRenderTarget(1, 1, H), rv: new THREE.WebGLRenderTarget(1, 1, H),
+      h: [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { ...H, type: THREE.FloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })), rg: new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }) });
+    this.livelli = { 1: this.nuove() }; Object.assign(this, this.livelli[1]); this.scala = 1; this.pxFuori = { value: new THREE.Vector2() }; this.w0 = this.h0 = 1; this.ponte = null;
     const un = { prof: { value: this.rs.depthTexture }, col: { value: this.rs.texture }, inv: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() }, seme: { value: 0 } };
     const mat = (uniforms, fragmentShader, extra = {}) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { ...un, ...uniforms }, vertexShader: vert, fragmentShader: comune + fragmentShader, ...extra });
     // Geometria a mezza risoluzione per i campioni: normale (xyz) e profondità lineare (w); un campione = una sola lettura
-    this.rg = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     const NORMALE = `vec3 normale(vec2 c,vec3 p){ vec3 a=P(c+vec2(px.x,0.))-p,b=p-P(c-vec2(px.x,0.)),d=P(c+vec2(0.,px.y))-p,e=p-P(c-vec2(0.,px.y)); return normalize(cross(abs(a.z)<abs(b.z)?a:b, abs(d.z)<abs(e.z)?d:e)); }`;
     this.geo = mat({}, `${NORMALE} void main(){ vec2 c=(floor(gl_FragCoord.xy)*2.+.5)*px; if(texture2D(prof,c).r>=1.){ gl_FragColor=vec4(0.,0.,1.,-1e6); return; } vec3 p=P(c); gl_FragColor=vec4(normale(c,p),p.z); }`);
     // Occlusione e rimbalzo con maschera di visibilità a 32 settori (Therrien 2023, arXiv 2301.11376): ogni campione copre solo
@@ -45,8 +47,8 @@ export class Resa extends Pass {
             if(nuovi!=0u) g+=min(texture2D(col,(vec2(c*2)+.5)*px).rgb,vec3(6.))*conta(nuovi)/32.*smoothstep(0.,.15,-dot(G.xyz,v)/l)*(1.-smoothstep(R*.6,R,l)); }
           vis+=1.-conta(mO)/32.; }
         gl_FragColor=vec4(g/fette,vis/fette); }`);
-    this.luci = { value: 0 }; this.mix = mat({ notte: this.luci, soglia: NOTTE.soglia, lucerne: { value: null }, fuocoP: { value: new THREE.Vector3() }, fuocoI: { value: 420 }, Enotte: { value: .04 }, quantoRaggi: { value: 0 }, rb0: { value: new THREE.Vector3() }, rb1: { value: new THREE.Vector3() }, incenso: { value: new THREE.Vector4() }, luceR: { value: new THREE.Color() }, mappaR: { value: null }, matR: { value: new THREE.Matrix4() }, ao: { value: this.ra.texture }, mondo: { value: new THREE.Matrix4() }, sole: { value: new THREE.Vector3() }, cieloAria: { value: null }, foschia: { value: 1 }, valle: { value: 0 }, pxAo: { value: new THREE.Vector2() }, usaAo: { value: leggero ? .6 : 1 }, occhioY: { value: 0 }, pro: { value: new THREE.Matrix4() }, contatto: { value: 1 }, nubi: { value: 1 }, noiseMap: { value: null }, cloudCoverage: { value: 0 }, cloudScale: { value: 0 }, cloudElevation: { value: .5 } },
-      `uniform sampler2D ao; uniform vec2 pxAo; uniform mat4 mondo; uniform vec3 sole; uniform samplerCube cieloAria; uniform float foschia,valle,usaAo,occhioY,contatto,nubi,cloudCoverage,cloudScale,cloudElevation; uniform mat4 pro; uniform sampler2D noiseMap; uniform float Enotte; ${NORMALE} ${GLSL_LUCERNE} ${GLSL_RAGGI}
+    this.luci = { value: 0 }; this.mix = mat({ notte: this.luci, soglia: NOTTE.soglia, lucerne: { value: null }, fuocoP: { value: new THREE.Vector3() }, fuocoI: { value: 420 }, Enotte: { value: .04 }, quantoRaggi: { value: 0 }, fasci: { value: null }, ao: { value: this.ra.texture }, mondo: { value: new THREE.Matrix4() }, sole: { value: new THREE.Vector3() }, cieloAria: { value: null }, foschia: { value: 1 }, valle: { value: 0 }, pxAo: { value: new THREE.Vector2() }, pxAo2: { value: new THREE.Vector2() }, usaAo: { value: leggero ? .6 : 1 }, occhioY: { value: 0 }, pro: { value: new THREE.Matrix4() }, contatto: { value: 1 }, nubi: { value: 1 }, noiseMap: { value: null }, cloudCoverage: { value: 0 }, cloudScale: { value: 0 }, cloudElevation: { value: .5 } },
+      `uniform sampler2D ao; uniform vec2 pxAo,pxAo2; uniform mat4 mondo; uniform vec3 sole; uniform samplerCube cieloAria; uniform float foschia,valle,usaAo,occhioY,contatto,nubi,cloudCoverage,cloudScale,cloudElevation; uniform mat4 pro; uniform sampler2D noiseMap; uniform float Enotte; uniform float quantoRaggi; uniform sampler2D fasci; ${NORMALE} ${GLSL_LUCERNE}
       // Aria: densità che cala con la quota, sommata esattamente lungo lo sguardo (h: metri in cui si riduce a un terzo)
       float strato(float y,float sale,float d,float h){ float k=sale*d/h; return exp(-clamp((y+60.)/h,-1.5,30.))*d*(abs(k)<1e-3?1.-k*.5:(1.-exp(-clamp(k,-30.,30.)))/k); }
       // Gli stessi cumuli disegnati nel cielo, proiettati a terra lungo il sole; quota e posizione scelte (dalle 8 alle 17) perché passino sulle colline e non sul tempio né sulla città
@@ -78,8 +80,11 @@ export class Resa extends Pass {
           // La luce diffusa è quella del cielo dietro, all'orizzonte: il lontano vi si fonde e non è mai più chiaro di esso
           vec3 v=textureCube(cieloAria,normalize(vec3(dir.x,max(dir.y,.008),dir.z))).rgb; v*=min(1.,3./max(v.r,max(v.g,v.b))); float lv=dot(v,vec3(.2126,.7152,.0722)); v=mix(v,lv*vec3(1.06,1.,.90),.45*(1.-smoothstep(1500.,6000.,dist)));
           x=x*T+v*(1.-T); }
-        if(quantoRaggi>0.) x=raggi(x,mondo[3].xyz,(mondo*vec4(d<1.?p:p*.1,1.)).xyz,fract(52.9829189*fract(dot(gl_FragCoord.xy+seme*5.588238,vec2(.06711056,.00583715)))));
+        if(quantoRaggi>0.){ vec4 f=vec4(0.); float wf=0.; vec2 m=floor(gl_FragCoord.xy*.5-.5),t=gl_FragCoord.xy*.5-.5-m; for(int i=0;i<2;i++)for(int j=0;j<2;j++){ vec2 o=vec2(i,j),q=(m+o+.5)*pxAo2; float k=((i==0?1.-t.x:t.x)*(j==0?1.-t.y:t.y)+.02)*exp(-abs(P(q).z-p.z)/(.15-p.z*.03)); f+=texture2D(fasci,q)*k; wf+=k; } f=wf>1e-5?f/wf:texture2D(fasci,u); x=x*f.a+f.rgb; }
         gl_FragColor=vec4(max(x,0.),-p.z); }`);
+    const um = this.mix.uniforms; this.fasci = mat({ mondo: um.mondo, sole: um.sole, quantoRaggi: um.quantoRaggi, rb0: { value: new THREE.Vector3() }, rb1: { value: new THREE.Vector3() }, incenso: { value: new THREE.Vector4() }, luceR: { value: new THREE.Color() }, mappaR: { value: null }, matR: { value: new THREE.Matrix4() } },
+      `uniform mat4 mondo; uniform vec3 sole; ${GLSL_RAGGI}
+      void main(){ vec2 c=(floor(gl_FragCoord.xy)*2.+.5)*px; vec3 p=P(c); gl_FragColor=raggi(mondo[3].xyz,(mondo*vec4(texture2D(prof,c).r<1.?p:p*.1,1.)).xyz,fract(52.9829189*fract(dot(gl_FragCoord.xy+seme*5.588238,vec2(.06711056,.00583715))))); }`);
     this.acc = mat({ vecchio: { value: null }, nuovo: { value: this.rc.texture }, peso: { value: 1 } }, `uniform sampler2D vecchio,nuovo; uniform float peso; void main(){ vec4 n=texture2D(nuovo,u); if(!(n.r<1e4&&n.g<1e4&&n.b<1e4)) n=vec4(0.,0.,0.,1.); gl_FragColor=peso>=1.?n:mix(texture2D(vecchio,u),n,peso); }`);
     // In movimento: il fotogramma prima, riportato al posto giusto dalla profondità (la scena è ferma, si muove solo l'occhio)
     this.moto = mat({ vecchio: { value: null }, nuovo: { value: this.rc.texture }, ora: { value: new THREE.Matrix4() }, allora: { value: new THREE.Matrix4() } }, `uniform sampler2D vecchio,nuovo; uniform mat4 ora,allora;
@@ -100,16 +105,22 @@ export class Resa extends Pass {
         float lo=c4.a<8950.?smoothstep(350.,2600.,c4.a):0.; if(lo>0.){ vec4 s=vec4(c,1.); for(int i=0;i<4;i++){ vec2 o=(i<2?vec2(float(i)*2.-1.,.4):vec2(-.4,float(i)*2.-5.))*px*.9; vec4 q=texture2D(img,u+o); s+=vec4(q.rgb,1.)*(q.a>c4.a*.7&&q.a<8950.?lo:0.); } c=s.rgb/s.a; }
          if(nitido>0.){ vec3 z=c4.rgb,a=texture2D(img,u+vec2(px.x,0.)).rgb,b=texture2D(img,u-vec2(px.x,0.)).rgb,d=texture2D(img,u+vec2(0.,px.y)).rgb,e=texture2D(img,u-vec2(0.,px.y)).rgb; c=clamp(c+(z*4.-a-b-d-e)*nitido*(1.-lo),min(c,min(min(a,b),min(d,e))),max(c,max(max(a,b),max(d,e)))); }
         gl_FragColor=vec4(c*(1.-.28*dot(v,v)),1.); }`);
-    this.quad = new FullScreenQuad(this.ao); this.un = un; this.scenaFumo = new THREE.Scene(); this.scenaFumo.add(fumo); fumo.material.uniforms.prof = un.prof; fumo.material.uniforms.px = un.px; fumo.material.uniforms.inv = un.inv;
+    this.quad = new FullScreenQuad(this.ao); this.un = un; this.scenaFumo = new THREE.Scene(); this.scenaFumo.add(fumo); fumo.material.uniforms.prof = un.prof; fumo.material.uniforms.px = this.pxFuori; fumo.material.uniforms.inv = un.inv;
   }
-  setSize(w, h) { this.w = w; this.hh = h; for (const r of [this.rs, this.ra, this.rc, ...this.h]) r.setSize(w, h); for (const r of [this.rm, this.rg]) r.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); this.un.px.value.set(1 / w, 1 / h); this.n = 0; this.visto = false; }
+  setSize(w, h) { this.w0 = w; this.h0 = h; this.pxFuori.value.set(1 / w, 1 / h); for (const k of Object.keys(this.livelli)) if (+k !== 1) { this.butta(this.livelli[k]); delete this.livelli[k]; } this.misura(this.livelli[1], w, h); this.usa(1); this.ponte = null; this.n = 0; this.visto = false; }
+  butta(l) { l.rs.depthTexture.dispose(); for (const r of Object.values(l).flat()) r.dispose(); }
+  misura(l, w, h) { for (const r of [l.rs, l.ra, l.rc, ...l.h]) r.setSize(w, h); for (const r of [l.rm, l.rg, l.rv]) r.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); }
+  usa(s) { const l = this.livelli[s]; this.livelli[this.scala] && (this.livelli[this.scala].h = this.h); Object.assign(this, l); this.scala = s; this.w = l.rs.width; this.hh = l.rs.height; this.un.px.value.set(1 / this.w, 1 / this.hh); this.un.prof.value = l.rs.depthTexture; this.un.col.value = l.rs.texture; this.ao.uniforms.geom.value = l.rg.texture; this.acc.uniforms.nuovo.value = this.moto.uniforms.nuovo.value = l.rc.texture; this.mix.uniforms.fasci.value = l.rv.texture; this.mix.uniforms.pxAo2.value.set(2 / this.w, 2 / this.hh); }
+  /** Cambia la risoluzione interna; la storia passa dall'una all'altra. Vero se è cambiata. */
+  conScala(s) { if (s === this.scala) return false; if (!this.livelli[s]) { for (const k of Object.keys(this.livelli)) if (+k !== 1 && +k !== this.scala) { this.butta(this.livelli[k]); delete this.livelli[k]; } this.misura(this.livelli[s] = this.nuove(), Math.round(this.w0 * s), Math.round(this.h0 * s)); }
+    this.ponte = this.visto ? this.h[0].texture : null; this.usa(s); this.n = 0; return true; }
   /** Acqua: si disegna dopo l'accumulo, sull'immagine già pulita; ne legge colore e profondità per rifrazione e riflessi. */
-  conAcqua(scena, mat, attiva) { this.scenaAcqua = scena; this.acquaAttiva = attiva; Object.assign(mat.uniforms, { prof: this.un.prof, col: this.un.col, inv: this.un.inv, px: this.un.px, cieloAria: this.mix.uniforms.cieloAria, pro: { value: new THREE.Matrix4() } }); this.matAcqua = mat; }
+  conAcqua(scena, mat, attiva) { this.scenaAcqua = scena; this.acquaAttiva = attiva; Object.assign(mat.uniforms, { prof: this.un.prof, col: this.un.col, inv: this.un.inv, px: this.pxFuori, cieloAria: this.mix.uniforms.cieloAria, pro: { value: new THREE.Matrix4() } }); this.matAcqua = mat; }
   conNubi(u) { for (const k of ['noiseMap', 'cloudCoverage', 'cloudScale', 'cloudElevation']) this.mix.uniforms[k] = u[k]; }
   conLuci(mappa, fuoco) { const u = this.mix.uniforms; u.lucerne.value = mappa; u.fuocoP.value.copy(fuoco); }
   /** Fasci di sole nella stanza in cui si trova l'occhio: r = { b: scatola, incenso, forza } oppure null. */
-  raggi(r, sole) { const u = this.mix.uniforms; u.quantoRaggi.value = r && sole.shadow.map ? r.forza : 0; if (!r) return; u.rb0.value.fromArray(r.b); u.rb1.value.fromArray(r.b, 3); u.incenso.value.set(...(r.incenso ?? [0, 0, 0, 0])); u.luceR.value.copy(sole.color).multiplyScalar(sole.intensity); u.mappaR.value = sole.shadow.map?.depthTexture ?? null; u.matR.value = sole.shadow.matrix; }
-  dispose() { for (const r of [this.rs, this.ra, this.rm, this.rg, this.rc, ...this.h]) r.dispose(); }
+  raggi(r, sole) { const u = this.fasci.uniforms; u.quantoRaggi.value = r && sole.shadow.map ? r.forza : 0; if (!r) return; u.rb0.value.fromArray(r.b); u.rb1.value.fromArray(r.b, 3); u.incenso.value.set(...(r.incenso ?? [0, 0, 0, 0])); u.luceR.value.copy(sole.color).multiplyScalar(sole.intensity); u.mappaR.value = sole.shadow.map?.depthTexture ?? null; u.matR.value = sole.shadow.matrix; }
+  dispose() { for (const l of Object.values(this.livelli)) this.butta(l); }
   /** Spostamento di meno di un pixel e del sole entro il suo disco, da chiamare prima del rendering. */
   tremolio() { const i = this.n; return i ? [halton(i, 2) - .5, halton(i, 3) - .5, Math.sqrt(halton(i, 5)) * .0062, halton(i, 7) * 6.2832] : [0, 0, 0, 0]; }
   passo(r, m, dove) { this.quad.material = m; r.setRenderTarget(dove); this.quad.render(r); }
@@ -118,12 +129,14 @@ export class Resa extends Pass {
     if (this.n < FERMI) {
       const segue = !this.n && this.tempo, k = this.passi++ % 8 + 1, [jx, jy] = segue ? [halton(k, 2) - .5, halton(k, 3) - .5] : this.tremolio(); cam.clearViewOffset(); this.moto.uniforms.ora.value.copy(cam.projectionMatrix); if (this.n || segue) cam.setViewOffset(this.w, this.hh, jx, jy, this.w, this.hh); else cam.clearViewOffset();
       this.un.inv.value.copy(cam.projectionMatrixInverse); this.un.seme.value = segue ? k : this.n; this.mix.uniforms.pro.value.copy(cam.projectionMatrix); this.ao.uniforms.scala.value = cam.projectionMatrix.elements[5] / 2;
-      r.setRenderTarget(this.rs); r.clear(); r.render(this.scena, cam);
+      // Riflessi: il fotogramma prima, visto con l'occhio di allora
+      const prima = this.ponte ?? this.h[0].texture; SPECCHI.storia.value = prima; SPECCHI.spK.value = this.visto && this.specchi ? 1 : 0; SPECCHI.spM.value.multiplyMatrices(this.VP, cam.matrixWorld); SPECCHI.spS.value.set(segue ? k : this.n, .4);
+      r.setRenderTarget(this.rs); r.clear(); r.render(this.scena, cam); SPECCHI.spK.value = 0;
       const mosso = !this.n, dove = mosso ? this.rm : this.ra; [this.ao.uniforms.fette.value, this.ao.uniforms.passi.value] = mosso ? this.campioni.mosso : this.campioni.fermo; this.passo(r, this.geo, this.rg); this.mix.uniforms.ao.value = dove.texture; this.mix.uniforms.pxAo.value.copy(this.un.px.value).multiplyScalar(mosso ? 2 : 1); this.passo(r, this.ao, dove);
-      this.mix.uniforms.mondo.value.copy(cam.matrixWorld); this.mix.uniforms.occhioY.value = cam.position.y; this.passo(r, this.mix, this.rc);
-      if (segue && this.visto) { this.moto.uniforms.allora.value.multiplyMatrices(this.VP, cam.matrixWorld); this.moto.uniforms.vecchio.value = this.h[0].texture; this.passo(r, this.moto, this.h[1]); } else {
+      this.mix.uniforms.mondo.value.copy(cam.matrixWorld); this.mix.uniforms.occhioY.value = cam.position.y; if (this.mix.uniforms.quantoRaggi.value > 0) this.passo(r, this.fasci, this.rv); this.passo(r, this.mix, this.rc);
+      if (segue && this.visto) { this.moto.uniforms.allora.value.multiplyMatrices(this.VP, cam.matrixWorld); this.moto.uniforms.vecchio.value = prima; this.passo(r, this.moto, this.h[1]); } else {
       this.acc.uniforms.peso.value = 1 / (this.n + 1); this.acc.uniforms.vecchio.value = this.h[0].texture; this.passo(r, this.acc, this.h[1]); }
-      this.h.reverse(); this.visto = true; this.VP.multiplyMatrices(this.moto.uniforms.ora.value, cam.matrixWorldInverse);
+      this.h.reverse(); this.visto = true; this.ponte = null; this.VP.multiplyMatrices(this.moto.uniforms.ora.value, cam.matrixWorldInverse);
       cam.clearViewOffset(); this.un.inv.value.copy(cam.projectionMatrixInverse); this.n++;
     }
     this.fine.uniforms.nitido.value = this.tempo ? .22 * Math.max(0, 1 - (this.n - 1) / 8) : 0; this.fine.uniforms.img.value = this.h[0].texture; this.passo(r, this.fine, scrivi);

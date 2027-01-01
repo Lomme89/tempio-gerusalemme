@@ -1,4 +1,4 @@
-import { attraversa } from './invecchia.js';
+import { attraversa, fuoriSale } from './invecchia.js';
 // Vegetazione di Giudea in primavera: modelli di tools/blender/piante.py, tre gradi di dettaglio per distanza.
 // Specie e luoghi da WOL: palme, mirti, olivi sul Monte degli Ulivi (Ne 8:15), terrazze irrigate nel Chidron, giardino del re presso la Porta della Fonte (Ne 3:15).
 import * as THREE from 'three';
@@ -13,7 +13,7 @@ import { daCartina } from './geo.js';
 
 const BASSE = new Set(['mirto', 'lentisco', 'ginestra', 'salvia', 'orto', 'canne', 'cappero']), TRONCO = { ulivo_a: .3, ulivo_b: .4, ulivo_c: .45, quercia: .4, cipresso: .35, palma: .32, melograno: .25, mandorlo: .2, fico_g: .4 };
 /** Foglie: la normale è quella della chioma e non si ribalta sul retro, la luce passa attraverso. */
-const foglie = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, side: THREE.DoubleSide, name: 'foglie', envMapIntensity: .7 });
+const foglie = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, side: THREE.DoubleSide, name: 'foglie', envMapIntensity: .7 }); fuoriSale(foglie);
 foglie.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize( vNormal ); nonPerturbedNormal = normal;').replace('#include <lights_fragment_begin>', '#include <lights_fragment_begin>' + attraversa(.55, .4, [1.2, 1.15, .5])); };
 foglie.customProgramCacheKey = () => 'piante';
 

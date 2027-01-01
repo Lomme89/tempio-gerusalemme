@@ -64,7 +64,15 @@ export function mappaLucerne(l) {
   const t = new THREE.DataTexture(a, NX, NZ * 2, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t;
 }
 /** Da inserire nella composizione: N normale e w punto nel mondo, alb quanto rimanda la superficie. */
-export const GLSL_LUCERNE = `uniform highp sampler2D lucerne; uniform float notte,soglia; uniform vec3 fuocoP; uniform float fuocoI;
-  vec3 lucerna(vec4 l,vec3 w,vec3 N){ vec3 d=l.xyz-w; float q=dot(d,d),k=max(0.,1.-q/${(R * R).toFixed(1)}); return vec3(1.,.50,.19)*k*k*max(0.,dot(N,d)/sqrt(q)*.85+.15)/(q+.35)*smoothstep(l.w-.02,l.w+.02,soglia); }
+export const GLSL_LUCERNE = `
+  // Ombre di persone, colonne e muretti rispetto a una fiamma: pochi passi nella profondità, dal punto verso la luce
+  float coperta(vec3 w,vec3 L,float d,float lungo,float spesso){
+    #ifdef SENZA_OMBRE_FUOCO
+      return 0.;
+    #endif
+    mat3 m=transpose(mat3(mondo)); vec3 p=m*(w-mondo[3].xyz),s=m*L; float k=fract(52.9829189*fract(dot(gl_FragCoord.xy+seme*5.588238,vec2(.06711056,.00583715)))),lu=min(lungo,d-.6); if(lu<=0.) return 0.;
+    for(float i=0.;i<12.;i++){ float f=(i+k)/12.; vec3 q=p+s*(.03-p.z*.002+lu*f*f); if(q.z>-.05) break; vec4 c=pro*vec4(q,1.); vec2 v=c.xy/c.w*.5+.5; if(v.x<0.||v.y<0.||v.x>1.||v.y>1.) break; float g=P(v).z-q.z; if(g>.02-p.z*.003&&g<spesso) return 1.-f*f*f; } return 0.; }
+  uniform highp sampler2D lucerne; uniform float notte,soglia; uniform vec3 fuocoP; uniform float fuocoI;
+  vec3 lucerna(vec4 l,vec3 w,vec3 N){ vec3 d=l.xyz-w; float q=dot(d,d),k=max(0.,1.-q/${(R * R).toFixed(1)}); vec3 s=vec3(1.,.50,.19)*k*k*max(0.,dot(N,d)/sqrt(q)*.85+.15)/(q+.35)*smoothstep(l.w-.02,l.w+.02,soglia); if(s.r>.004) s*=1.-coperta(w,d/sqrt(q),sqrt(q),3.,.5); return s; }
   vec3 luciNotte(vec3 w,vec3 N){ vec3 s=vec3(0.); ivec2 c=ivec2(floor((w.xz-vec2(${X0}.,${Z0}.))/${PASSO.toFixed(2)})); if(c.x>=0&&c.y>=0&&c.x<${NX}&&c.y<${NZ}) s=(lucerna(texelFetch(lucerne,c,0),w,N)+lucerna(texelFetch(lucerne,c+ivec2(0,${NZ}),0),w,N))*1.2;
-    vec3 d=fuocoP-w; float q=dot(d,d); if(q<2500.&&!(w.x<13.45&&abs(w.z)<5.4&&w.y>1.)) s+=vec3(1.,.42,.12)*fuocoI*pow(1.-q/2500.,2.)*max(0.,dot(N,d)/sqrt(q)*.9+.1)/(q+30.); return s*notte; }`;
+    vec3 d=fuocoP-w; float q=dot(d,d); if(q<2500.&&!(w.x<13.45&&abs(w.z)<5.4&&w.y>1.)) { float r=sqrt(q); vec3 f=vec3(1.,.42,.12)*fuocoI*pow(1.-q/2500.,2.)*max(0.,dot(N,d)/r*.9+.1)/(q+30.); if(f.r>.004) f*=1.-.9*coperta(w,d/r,r,min(7.,r-5.5),.7); s+=f; } return s*notte; }`;

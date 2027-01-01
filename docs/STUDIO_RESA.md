@@ -127,3 +127,13 @@ Ogni effetto con il suo interruttore, tempo misurato prima e dopo, pesanti esclu
 - **Costo:** con 10 persone entro 5 m, 7,3 ms contro 6,4 di prima.
 - **Tuftwork 0.71 (Blender):** capelli e barba di `uomo_a` nel gioco. `asset/capelli/uomo_a.npz` contiene le strisce ricampionate (circa 53.000 triangoli, da 134.000), `capelli.png` e `barba.png` le ciocche; `tuft()` in `tools/blender/persone.py` le monta se il file della figura esiste. La lunghezza segue `barba` della figura. Costo invariato: 7,5 ms.
 - Confronto: `docs/prima_dopo_capelli.jpg`.
+
+## Ritmo, riflessi, ombre del fuoco (1 gennaio 2027)
+
+- **Rumore da texture:** i valori di `N3` stanno in una texture 3D 64³; una lettura al posto di otto calcoli. Le rive del torrente usano già 16 texture, il massimo su molte schede: lì resta calcolato (`RUMORE_CALCOLATO`). Terreno normale 15, oro 14, contando anche le mappe d'ombra.
+- **Risoluzione interna** (`src/ritmo.js`): 100, 85, 72 o 60%. Scende solo in movimento e solo se la scheda supera 14 ms; da fermi torna piena in meno di 0,2 s. La storia passa da una risoluzione all'altra (`conScala` in `src/resa.js`). Dove il tempo della scheda non si legge conta la durata dei fotogrammi.
+- **`SENZA_SALE`:** i materiali che non stanno mai in un palazzo saltano i conti sulle lampade delle sale.
+- **Fasci di sole a mezza risoluzione**, ricomposti secondo la profondità.
+- **Riflessi** (`src/specchi.js`, non con `?leggero`): oro e rame riflettono il fotogramma precedente; fuori schermo resta il riflesso della sala. Lobo ristretto apposta, per togliere la grana: riflessi un po' più netti del vero. Le fiamme riflesse sono limitate, perché arrivano già come luce diretta.
+- **Ombre del fuoco e delle lucerne:** 12 passi nella profondità. Proiettano ombra solo le cose inquadrate.
+- **Non misurato:** il guadagno in ms. Qui il disegno è via software e conta quasi solo la geometria: tempi uguali a prima. Serve `?misura` su una scheda vera.

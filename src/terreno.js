@@ -3,7 +3,7 @@ import meta from './terrain-meta.json';
 import { pbr } from './materiali.js';
 import { GRANDE_CORTILE as G, SCALINATA, SCALA_EST, TERRAZZE, MURA_PX, daCartina } from './geo.js';
 const MONUMENTI = [[SCALINATA.x0, SCALINATA.x1, SCALINATA.z0, SCALINATA.z1], [SCALA_EST.x0, SCALA_EST.x1, SCALA_EST.z0, SCALA_EST.z1], ...Object.values(TERRAZZE)];
-import { RUMORE } from './invecchia.js';
+import { RUMORE, RUMORE_CALCOLATO, RUMORE3, fuoriSale } from './invecchia.js';
 import { texture } from './materiali.js';
 import { vicine } from './strade.js';
 import { conStrade } from './mappa-strade.js';
@@ -89,12 +89,12 @@ function mesh(g, mat, abbassa) {
   const o = new THREE.Mesh(b, mat); o.receiveShadow = true; o.castShadow = !abbassa; return o;
 }
 export function materialeTerreno(sponda = false) {
-  const mat = pbr('terra', { vertexColors: true, metalness: 0, normalScale: new THREE.Vector2(1.1, 1.1) });
+  const mat = pbr('terra', { vertexColors: true, metalness: 0, normalScale: new THREE.Vector2(1.1, 1.1) }); fuoriSale(mat);
   // Seconda lettura della texture a scala maggiore, per nascondere la ripetizione da lontano
   mat.customProgramCacheKey = () => 'terreno' + sponda;
-  const prato = texture('prato').map; const greto = sponda && texture('greto'); mat.userData.altre = sponda ? [prato, greto.map, greto.arm] : [prato]; mat.onBeforeCompile = s => { s.uniforms.prato = { value: prato };
+  const prato = texture('prato').map; const greto = sponda && texture('greto'); mat.userData.altre = sponda ? [prato, greto.map, greto.arm] : [prato]; mat.onBeforeCompile = s => { s.uniforms.prato = { value: prato }; if (!sponda) s.uniforms.rumore3 = RUMORE3; // la sponda usa già 16 texture
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPm; attribute float erba; varying float vErba;').replace('#include <project_vertex>', '#include <project_vertex>\nvPm = position; vErba = erba;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPm; varying float vErba; uniform sampler2D prato;' + RUMORE).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPm; varying float vErba; uniform sampler2D prato;' + (sponda ? RUMORE_CALCOLATO : RUMORE)).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float kM = smoothstep( 14., 1.5, length( vViewPosition ) ) * .55; if ( kM > .001 ) { vec3 p = vPm * 34.; const vec2 eM = vec2( .35, 0. ); float a = N3( p ); vec3 g = vec3( N3( p + eM.xyy ), N3( p + eM.yxy ), N3( p + eM.yyx ) ) - a; normal = normalize( normal - kM * 1.5 * ( mat3( viewMatrix ) * g ) ); diffuseColor.rgb *= 1. + ( a - .5 ) * kM; } }`);
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `
       float sceltaT = smoothstep(.42, .58, N3(vPm * .09)); vec2 uvT = mat2(.788, .616, -.616, .788) * vMapUv * .83 + .37;

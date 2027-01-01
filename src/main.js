@@ -28,6 +28,8 @@ import { anticipa } from './modelli.js';
 import { creaFumo } from './fumo.js';
 import { NOTTE, astri, cieloNotturno, creaStelle, mappaLucerne } from './notte.js';
 import { raggiIn } from './raggi.js';
+import { specchianti } from './specchi.js';
+import { creaRitmo } from './ritmo.js';
 import { SALE } from './reggia-pianta.js';
 import { aggiornaSchiere, perCompilare, tutteInOmbra, tutte as schiere, rifai } from './schiera.js';
 import { ktx, avviaFlusso, bozzePronte, collegaFlusso, apriFlusso, statoFlusso } from './flusso.js';
@@ -141,6 +143,7 @@ sonde = creaSonde(renderer, scena, () => {
   for (const m of citta.minori) m.visible = true; for (const m of minuti) m.visible = true;
   citta.case.visible = $('#case').getAttribute('aria-pressed') === 'true'; persone.visible = suoloVivo.gruppo.visible = true; arredi.visible = citta.case.visible; cielo.material.uniforms.showSunDisc.value = 1; cielo.material.uniforms.grigio.value = 0; renderer.shadowMap.needsUpdate = true;
 });
+if (!leggero && !senza.has('specchi')) specchianti([...new Set([M.oro, M.intaglio, M.oroC, M.intaglioC, M.oroV, M.oroR, M.rame].filter(Boolean))]);
 // Tutti gli shader insieme e nello stato definitivo (sonde già presenti): il driver li compila in parallelo
 const bersaglio = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); aggiornaOmbra(new THREE.Vector3(), 60);
 await avanza(1.01, 'Accendo la luce del mattino');
@@ -154,7 +157,7 @@ function luciSoglia() {
   for (const s of SALE) for (const [x, y, z, nx, nz, larga] of s.vani) if (larga < 2) l.push([x - nx * .9, y, z - nz * .9, 0]); return l;
 }
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
-resa = new Resa(scena, camera, fumo.punti, leggero); resa.mix.uniforms.sole.value = dirSole; resa.conNubi(cielo.material.uniforms); resa.conAcqua(acque.acqua, acque.mat, () => true); if (leggero) acque.mat.defines.PASSI = 0; resa.tempo = !senza.has('tempo'); if (senza.has('contatto')) resa.mix.uniforms.contatto.value = 0; if (senza.has('occlusione')) resa.mix.uniforms.usaAo.value = 0; if (senza.has('nuvole')) resa.mix.uniforms.nubi.value = 0; resa.mix.uniforms.cieloAria.value = cuboAria.texture; resa.mix.uniforms.valle.value = valle; if (senza.has('aria')) resa.mix.uniforms.foschia.value = .3;
+resa = new Resa(scena, camera, fumo.punti, leggero); resa.mix.uniforms.sole.value = dirSole; resa.conNubi(cielo.material.uniforms); resa.conAcqua(acque.acqua, acque.mat, () => true); if (leggero) acque.mat.defines.PASSI = 0; resa.tempo = !senza.has('tempo'); if (senza.has('specchi')) resa.specchi = false; if (senza.has('ombrefuoco')) resa.mix.defines = { SENZA_OMBRE_FUOCO: '' }; if (senza.has('contatto')) resa.mix.uniforms.contatto.value = 0; if (senza.has('occlusione')) resa.mix.uniforms.usaAo.value = 0; if (senza.has('nuvole')) resa.mix.uniforms.nubi.value = 0; resa.mix.uniforms.cieloAria.value = cuboAria.texture; resa.mix.uniforms.valle.value = valle; if (senza.has('aria')) resa.mix.uniforms.foschia.value = .3;
 resa.conLuci(mappaLucerne(luciSoglia()), new THREE.Vector3(96.6 * C, 9.6 * C + 1, 0)); resa.luci.value = buio;
 composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(LW(), LH());
 composer.addPass(resa);
@@ -244,6 +247,7 @@ $('#piedi').onclick = entraPiedi;
 addEventListener('keydown', e => { if (e.key === 'Escape' && !cammina && !(e.target.tagName === 'INPUT' && e.target.type === 'search')) chiudi(); });
 
 // ---- Ciclo
+const ritmo = creaRitmo(renderer, { misura: parametri.has('misura'), fissa: parametri.has('fissa') }); let primaF = 0;
 let esposizione = espGiorno; const posa = new Array(18).fill(0), posaPrima = new Array(18).fill(0), lato1 = new THREE.Vector3(), lato2 = new THREE.Vector3();
 const orologio = new THREE.Timer(), ease = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
 renderer.domElement.addEventListener('pointerdown', () => (volo = null)); renderer.domElement.addEventListener('wheel', () => (volo = null), { passive: true });
@@ -258,22 +262,23 @@ function fotogramma(dt = .016, t = 0) {
   if (Math.abs(voluta - esposizione) > .002) esposizione += (voluta - esposizione) * Math.min(1, dt * 1.8); renderer.toneMappingExposure = esposizione;
   sala += (+dentro - sala) * Math.min(1, dt * 2.5); colore?.ora(esposizione, ...luceOra, sala); fiammelle?.tremola(t);
   camera.updateMatrixWorld(); camera.matrixWorld.toArray(posa); posa[16] = camera.fov; posa[17] = camera.near;
-  if (posa.some((v, i) => Math.abs(v - posaPrima[i]) > (i > 11 && i < 15 ? 4e-4 : 2e-5))) { ferma = 0; for (let i = 0; i < 18; i++) posaPrima[i] = posa[i]; }
+  const muove = posa.some((v, i) => Math.abs(v - posaPrima[i]) > (i > 11 && i < 15 ? 4e-4 : 2e-5)); if (muove) { ferma = 0; for (let i = 0; i < 18; i++) posaPrima[i] = posa[i]; }
   arredi.visible = citta.case.visible; arredi.userData.aggiorna(camera.position); const gente = persone.userData.aggiorna(camera.position), erba = suoloVivo.aggiorna(camera, !volo && ferma === 0 && !cammina), schiere = aggiornaSchiere(camera, sole, dirSole); suoloVivo.componi(camera, schiere > 0);
   const stanze = citta.reggia.aggiorna(camera.position); if (erba || gente || stanze || schiere > 1) { ferma = 0; renderer.shadowMap.needsUpdate = true; }
   resa.raggi(raggiIn(camera.position), sole);
   if (sonde.lavora(ferma > 3 ? 9 : 0)) ferma = Math.min(ferma, 6);
+  const adesso = performance.now(), passato = adesso - primaF; primaF = adesso; if (resa.conScala(ritmo.inizio(adesso, resa.n >= FERMI ? 0 : passato, muove))) ferma = 0;
   resa.n = Math.min(resa.n, ferma); ferma++; persone.userData.seme.value = resa.n;
   if (resa.n && resa.n < FERMI) { const [, , r, a] = resa.tremolio(); lato1.set(-dirSole.z, 0, dirSole.x).normalize(); lato2.crossVectors(dirSole, lato1); sole.position.copy(soleBase).addScaledVector(lato1, Math.cos(a) * r * 1300).addScaledVector(lato2, Math.sin(a) * r * 1300); renderer.shadowMap.needsUpdate = true; }
   acque.mat.uniforms.t.value = t; acque.mat.uniforms.sole.value.copy(dirSole); acque.mat.uniforms.luceA.value.copy(sole.color).multiplyScalar(sole.intensity); acque.sacre.visible = tempio.gruppo.visible;
   fumo.aggiorna(t); tempio.fiamme.material.color.setRGB(9, 4.6, 1.5).multiplyScalar(.92 + .08 * Math.sin(t * 11) * Math.sin(t * 7.3));
-  camera.updateMatrixWorld(); aggiornaEtichette(); ui.segui(camera, camera.getWorldDirection(v), cammina); composer.render(dt); etich.render(scena, camera);
+  camera.updateMatrixWorld(); aggiornaEtichette(); ui.segui(camera, camera.getWorldDirection(v), cammina); composer.render(dt); ritmo.fine(adesso, [`${resa.w} x ${resa.hh} punti`]); etich.render(scena, camera);
 }
 addEventListener('resize', () => { camera.aspect = LW() / LH(); camera.updateProjectionMatrix(); renderer.setPixelRatio(densita()); renderer.setSize(LW(), LH()); composer.setPixelRatio(densita()); composer.setSize(LW(), LH()); etich.setSize(LW(), LH()); });
 camera.position.set(150, 60, 110); orbita.target.set(14, 5, 3); VISTE.tempio();
 if (parametri.has('luogo')) { const l = LUOGHI.find(l => l.id === parametri.get('luogo')); if (l) apri(l); }
 fotogramma(); apriFlusso(); $('#carico').classList.add('via'); setTimeout(() => $('#carico').remove(), 900);
-window.app = { acque, schiere, rifai, flusso: statoFlusso, arredi, persone, minuti, resa, sonde, suolo, camminata, muri: () => muri, esciPiedi, THREE, composer, sole, scena, camera, orbita, renderer, VISTE, apri, racconta, RACCONTI, LUOGHI, impostaOra, spaccato, entraPiedi, tempio, citta, fotogramma, fineVolo() { if (volo) volo.t = .999; }, pronta() { esposizione = dentroReggia(camera.position) ? Math.min(espGiorno, 1.7) * 1.75 : Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17 ? Math.min(espGiorno, .95) * 1.05 : espGiorno; if (colore) colore.pronto = false; sala = +(Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17); }, colore, fiammelle };
+window.app = { ritmo, acque, schiere, rifai, flusso: statoFlusso, arredi, persone, minuti, resa, sonde, suolo, camminata, muri: () => muri, esciPiedi, THREE, composer, sole, scena, camera, orbita, renderer, VISTE, apri, racconta, RACCONTI, LUOGHI, impostaOra, spaccato, entraPiedi, tempio, citta, fotogramma, fineVolo() { if (volo) volo.t = .999; }, pronta() { esposizione = dentroReggia(camera.position) ? Math.min(espGiorno, 1.7) * 1.75 : Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17 ? Math.min(espGiorno, .95) * 1.05 : espGiorno; if (colore) colore.pronto = false; sala = +(Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17); }, colore, fiammelle };
 // A immagine finita si muove solo il fumo: 30 disegni al secondo bastano e la scheda riposa. Ogni gesto risveglia subito.
 let sveglia = 0, disegnato = 0; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove', 'resize']) addEventListener(e, () => (sveglia = performance.now()), { passive: true, capture: true });
 renderer.setAnimationLoop(ms => { if (resa.n >= FERMI && !volo && !cammina && performance.now() - sveglia > 250 && ms - disegnato < 31) return; disegnato = ms; orologio.update(ms); fotogramma(THREE.MathUtils.clamp(orologio.getDelta(), 0, .05), ms / 1000); });

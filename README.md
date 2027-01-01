@@ -47,7 +47,8 @@ A runtime: `src/schiera.js` sceglie il dettaglio di ogni copia e scarta ciò che
 - Paesaggio lontano: `node scripts/build-lontananze.mjs` rigenera `public/lontananze.bin` (scarica le quote in `data/dem/` se mancano).
 - Ombre del sole in due mappe: una vicina che segue chi guarda, una fissa per tutta la città (`ombraLontana` in `src/main.js`), sfumate l'una nell'altra.
 - All'aperto: ombre di contatto, ombre delle nuvole e luce attraverso foglie e tende.
-- `?senza=colore,fiamme,riflessi,tempo,contatto,nuvole,trasparenze,aria,lontananze` spegne i singoli effetti, anche uno solo, per confrontarli.
+- `?misura` mostra fotogrammi al secondo, tempo della scheda grafica e risoluzione in uso (si tocca per copiare); `?fissa` tiene la risoluzione piena anche in movimento.
+- `?senza=colore,fiamme,riflessi,tempo,contatto,nuvole,trasparenze,aria,lontananze,specchi,ombrefuoco` spegne i singoli effetti, anche uno solo, per confrontarli.
 
 ## Pubblicazione
 
