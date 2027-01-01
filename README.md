@@ -14,6 +14,7 @@ Ricostruzione 3D da esplorare nel browser: https://lomme89.github.io/tempio-geru
 - `src/mappa-strade.js`: le strade non sono mesh; una mappa a 1 m (distanza dal bordo, selciato, centro) letta dal materiale del terreno. Hanno volume solo gradini e lastre della canaletta (`pietreVie` in `src/abitato.js`)
 - `src/scalinate.js`: le due salite al grande cortile (terreno attorno, gradini, parapetti, spiazzi)
 - `src/ui.js`, `src/stile.css`: pianta, elenco, scheda, racconti e piantina a piedi
+- `src/suoni.js`, `src/audio/`: ambienti diurni e notturni e tocchi dei pulsanti generati con Sound. Partono al primo gesto. **Mostra → Suoni** salva la preferenza nel browser.
 - `scripts/attesa.mjs`: rigenera in `index.html` il rilievo a curve di livello della schermata di caricamento
 - `src/pianta.js`, `src/strade.js`: punti fissi della cartina e rete stradale (`node scripts/prova-strade.mjs [pianta.svg]` verifica che sia tutta collegata)
 - `src/abitato.js`, `src/piante.js`: case e vegetazione; modelli da `tools/blender/case.py` e `tools/blender/piante.py`
