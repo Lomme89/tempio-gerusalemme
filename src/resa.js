@@ -8,6 +8,7 @@ const comune = `varying vec2 u; uniform sampler2D prof,col; uniform mat4 inv; un
 import { GLSL_LUCERNE, NOTTE } from './notte.js';
 import { GLSL_RAGGI } from './raggi.js';
 import { conNitore } from './luce.js';
+import { GLSL_RIMBALZO } from './rimbalzo.js';
 /** storia: fotogramma prima; spM: dallo spazio dell'occhio di adesso all'immagine di allora; spK: acceso; spS: seme, lucidità in movimento. */
 export const SPECCHI = { storia: { value: null }, spM: { value: new THREE.Matrix4() }, spK: { value: 0 }, spS: { value: new THREE.Vector2() } };
 const COLORI = `float Y(vec3 c){ return dot(c,vec3(.2126,.7152,.0722)); } vec3 T(vec3 c){ c=clamp(c,0.,1e4); return c/(1.+Y(c)); } vec3 iT(vec3 c){ return c/max(1.-Y(c),1e-4); }
@@ -54,6 +55,9 @@ export class Resa extends Pass {
         gl_FragColor=vec4(g/fette,vis/fette); }`);
     this.luci = { value: 0 }; this.mix = mat({ notte: this.luci, soglia: NOTTE.soglia, lucerne: { value: null }, fuocoP: { value: new THREE.Vector3() }, fuocoI: { value: 420 }, Enotte: { value: .04 }, quantoRaggi: { value: 0 }, fasci: { value: null }, ao: { value: this.ra.texture }, mondo: { value: new THREE.Matrix4() }, sole: { value: new THREE.Vector3() }, cieloAria: { value: null }, foschia: { value: 1 }, valle: { value: 0 }, pxAo: { value: new THREE.Vector2() }, pxAo2: { value: new THREE.Vector2() }, usaAo: { value: leggero ? .6 : 1 }, occhioY: { value: 0 }, pro: { value: new THREE.Matrix4() }, contatto: { value: 1 }, nubi: { value: 1 }, noiseMap: { value: null }, cloudCoverage: { value: 0 }, cloudScale: { value: 0 }, cloudElevation: { value: .5 } },
       `uniform sampler2D ao; uniform vec2 pxAo,pxAo2; uniform mat4 mondo; uniform vec3 sole; uniform samplerCube cieloAria; uniform float foschia,valle,usaAo,occhioY,contatto,nubi,cloudCoverage,cloudScale,cloudElevation; uniform mat4 pro; uniform sampler2D noiseMap; uniform float Enotte; uniform float quantoRaggi; uniform sampler2D fasci; ${NORMALE} ${GLSL_LUCERNE}
+      #ifdef RIMBALZO
+${GLSL_RIMBALZO}
+      #endif
       // Aria: densità che cala con la quota, sommata esattamente lungo lo sguardo (h: metri in cui si riduce a un terzo)
       float strato(float y,float sale,float d,float h){ float k=sale*d/h; return exp(-clamp((y+60.)/h,-1.5,30.))*d*(abs(k)<1e-3?1.-k*.5:(1.-exp(-clamp(k,-30.,30.)))/k); }
       // Gli stessi cumuli disegnati nel cielo, proiettati a terra lungo il sole; quota e posizione scelte (dalle 8 alle 17) perché passino sulle colline e non sul tempio né sulla città
@@ -71,6 +75,9 @@ export class Resa extends Pass {
         vec4 s=vec4(0.); float w=0.; for(int i=-2;i<2;i++)for(int j=-2;j<2;j++){ vec2 q=u+(vec2(i,j)+.5)*pxAo; float k=exp(-abs(P(q).z-p.z)/(.12-p.z*.004)); s+=texture2D(ao,q)*k; w+=k; } s=w>0.?s/w:vec4(0.,0.,0.,1.);
         // Scintille: un triangolo più piccolo di un pixel può estrapolare un colore enorme; se i vicini non lo confermano si riporta a loro
         if(d<1.){ const vec3 kL=vec3(.2126,.7152,.0722); float lc=dot(c.rgb,kL); if(!(lc<3.)){ float mv=3.; for(int i=0;i<4;i++){ vec2 o=(i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i)*2.-5.))*px*2.; mv=max(mv,min(dot(texture2D(col,u+o).rgb,kL),60.)); } c.rgb=lc<1e6?c.rgb*min(1.,mv/lc):vec3(0.); } }
+        #ifdef RIMBALZO
+        if(d<1.&&rbK.w>0.){ vec3 f=rimbalzo((mondo*vec4(p,1.)).xyz,normalize(mat3(mondo)*normale(u,p))),a=c.rgb*c.a*f,t=c.rgb*(1.-c.a)+a; c=vec4(t,clamp(dot(a,vec3(.2126,.7152,.0722))/max(dot(t,vec3(.2126,.7152,.0722)),1e-5),0.,1.)); }
+        #endif
         vec3 x=c.rgb; if(d<1.){ float l=dot(x,vec3(.2126,.7152,.0722)); float dp=length(p),tv=min((dp-6500.)/2400.,.985),vera=dp>6500.?15000.*tv/(1.-tv):dp; // le lontananze sono disegnate accostate, vedi lontananze.js
           vec3 tinta=clamp(x/max(max(x.r,max(x.g,x.b)),1e-3),.05,1.);
           float sl=1.-c.a; // parte di luce che viene dal sole: l'occlusione riguarda quasi solo il resto
@@ -132,6 +139,8 @@ export class Resa extends Pass {
     this.usa(s); this.n = 0; return true; }
   /** Acqua: si disegna dopo l'accumulo, sull'immagine già pulita; ne legge colore e profondità per rifrazione e riflessi. */
   conAcqua(scena, mat, attiva) { this.scenaAcqua = scena; this.acquaAttiva = attiva; Object.assign(mat.uniforms, { prof: this.un.prof, col: this.un.col, inv: this.un.inv, px: this.pxFuori, cieloAria: this.mix.uniforms.cieloAria, pro: { value: new THREE.Matrix4() } }); this.matAcqua = mat; }
+  /** Luce rimbalzata della città, da rimbalzo.js. */
+  conRimbalzo(u) { Object.assign(this.mix.uniforms, u); (this.mix.defines ??= {}).RIMBALZO = ''; this.mix.needsUpdate = true; }
   conNubi(u) { for (const k of ['noiseMap', 'cloudCoverage', 'cloudScale', 'cloudElevation']) this.mix.uniforms[k] = u[k]; }
   conLuci(mappa, fuoco) { const u = this.mix.uniforms; u.lucerne.value = mappa; u.fuocoP.value.copy(fuoco); }
   /** Fasci di sole nella stanza in cui si trova l'occhio: r = { b: scatola, incenso, forza } oppure null. */

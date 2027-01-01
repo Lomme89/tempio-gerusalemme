@@ -48,7 +48,7 @@ export class Schiera {
       carica(m.instanceMatrix, n); if (b) carica(m.instanceColor, n); carica(sf, n); for (const [e] of m.userData.extra) carica(e, n); conta(m, g.nv, g.ns); }
   }
   /** Tutte le copie nel grado più semplice che fa ombra: per la mappa d'ombra lontana. */
-  tutteInOmbra() { this.tutto = null; let u = this.gradi.length - 1; while (u >= 0 && !this.gradi[u].ombra) u--; this.gradi.forEach((g, t) => { g.nv = g.ns = 0; if (t === u && this.gruppo.visible) for (let i = 0; i < this.N && g.ns < g.max; i++) if (!this.fuori?.has(i)) g.s[g.ns++] = i; this.scrivi(g); }); }
+  tutteInOmbra(viste) { this.tutto = null; let u = this.gradi.length - 1; while (u >= 0 && !this.gradi[u].ombra) u--; this.gradi.forEach((g, t) => { g.nv = g.ns = 0; if (t === u && this.gruppo.visible) for (let i = 0; i < this.N && g.ns < g.max; i++) if (!this.fuori?.has(i)) g.s[g.ns++] = i; this.scrivi(g); if (viste) for (const m of g.mesh) conta(m, g.ns, 0); }); }
 }
 /** Da chiamare a ogni fotogramma, dopo aver sistemato l'ombra. Restituisce 0 (nulla), 1 (ricalcolato) o 2 (serve ridisegnare le ombre). */
 export function aggiornaSchiere(cam, sole, dir, forza = false) {
@@ -60,8 +60,8 @@ export function aggiornaSchiere(cam, sole, dir, forza = false) {
   or = s.right; texel = 2 * or / sole.shadow.mapSize.x; oc.copy(sole.target.position); oz.copy(dir); ox.crossVectors(Y, oz).normalize(); oy.crossVectors(oz, ox);
   let cambia = false; for (const t of tutte) if (t.gruppo.visible && t.passo(p.x, p.y, p.z)) cambia = true; return cambia && (sposta >= PASSO || ombra || forza) ? 2 : 1;
 }
-/** Prepara la mappa d'ombra lontana; dopo averla disegnata i gradi si ricalcolano da soli. */
-export const tutteInOmbra = () => { for (const t of tutte) t.tutteInOmbra(); ora.x = 1e9; };
+/** viste: anche nella passata del colore (rimbalzo.js). Prepara la mappa d'ombra lontana; dopo averla disegnata i gradi si ricalcolano da soli. */
+export const tutteInOmbra = viste => { for (const t of tutte) t.tutteInOmbra(viste); ora.x = 1e9; };
 /** Al prossimo fotogramma si ricalcola tutto. */
 export const rifai = () => { ora.x = 1e9; };
 /** Le schiere vuote non verrebbero compilate: durante la compilazione si mostrano tutte. */
