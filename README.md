@@ -15,6 +15,7 @@ Ricostruzione 3D da esplorare nel browser: https://lomme89.github.io/tempio-geru
 - `src/scalinate.js`: le due salite al grande cortile (terreno attorno, gradini, parapetti, spiazzi)
 - `src/ui.js`, `src/stile.css`: pianta, elenco, scheda, racconti e piantina a piedi
 - `src/suoni.js`, `src/audio/`: ambienti diurni e notturni e tocchi dei pulsanti generati con Sound. Partono al primo gesto. **Mostra → Suoni** salva la preferenza nel browser.
+- `src/acustica.js`: dentro il Tempio e i palazzi il suono di fuori entra da porte e finestre, ovattato e con la coda della sala
 - `scripts/attesa.mjs`: rigenera in `index.html` il rilievo a curve di livello della schermata di caricamento
 - `src/pianta.js`, `src/strade.js`: punti fissi della cartina e rete stradale (`node scripts/prova-strade.mjs [pianta.svg]` verifica che sia tutta collegata)
 - `src/abitato.js`, `src/piante.js`: case e vegetazione; modelli da `tools/blender/case.py` e `tools/blender/piante.py`

@@ -174,3 +174,10 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 
 - Terreno: ogni esagono legge la stessa trama spostata e girata a caso (idea di Mikkelsen, JCGT 2022), ora anche per rilievo e ruvidezza, che prima non seguivano il colore. Due letture invece di tre, perché il peso minore si sottrae. Da vicino le pietre non si ripetono; da lontano cambia poco.
 - Orizzonti: contano anche le mura, prese dall'alto una volta all'avvio. Dove c'è un vuoto sotto (porte, portici, tetti) la cella non vale come ostacolo: per questo i palazzi restano quasi tutti fuori. 36 punti provati, nessun punto visibile nascosto. Guadagno: di solito 0-6% di triangoli, fino all'80% accanto alle mura.
+
+## Suono nelle sale (1/1/2027)
+
+- Il suono di fuori entra dalle porte e dalle finestre di `reggia-pianta.js`, le stesse della luce (`src/acustica.js`). Modello a stanze e aperture come in Wwise [ricerca]: https://www.audiokinetic.com/en/blog/rooms-and-portals-with-wwise-spatial-audio . Anche Project Acoustics di Microsoft tratta le porte come passaggio graduale fra aperto e chiuso [ricerca].
+- Vicino all'apertura passa quasi tutto; allontanandosi il livello scende, i toni alti spariscono (da 18 kHz a circa 1 kHz) e il suono si sposta dalla parte della porta.
+- Livello di fondo e durata della coda dalla formula di Sabine, T = 0,161·V/A [ricerca]: https://www.montana.edu/rmaher/eele217_fl19/lectures/lecture_12a.html . Gli assorbimenti medi (0,06 e 0,14) sono una scelta nostra; la coda si ferma a 2,6 s.
+- Coda: rumore che si spegne e si scurisce (Moorer), generato al momento, nessun file. Il riverbero è collegato solo dentro le sale.

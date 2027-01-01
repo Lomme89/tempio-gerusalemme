@@ -221,7 +221,7 @@ premi('#case', on => { citta.case.visible = on; ferma = 0; renderer.shadowMap.ne
 $('#ora').oninput = e => impostaOra(+e.target.value);
 
 // ---- Pianta, scheda, racconti (src/ui.js)
-const suoni = creaSuoni($('#suoni'));
+const suoni = creaSuoni($('#suoni')), guarda = new THREE.Vector3();
 const ui = creaUI({ LUOGHI, RACCONTI, vie: citta.vie, case_: citta.posti.case_, vicine, su: { apri: l => apri(l), racconta: (r, i) => racconta(r, i), chiudi: () => chiudi(), piedi: () => entraPiedi(), punto: (x, z) => partenza.scegli(x, z) } });
 let linea = null; const matVia = new THREE.MeshBasicMaterial({ color: new THREE.Color(.62, .012, .045), transparent: true, opacity: .92, depthTest: true });
 function togliVia() { if (linea) { scena.remove(linea); linea.geometry.dispose(); linea = null; } }
@@ -282,7 +282,7 @@ function fotogramma(dt = .016, t = 0) {
   aggiornaOmbra(cammina ? camera.position : orbita.target, dist);
   // Esposizione: l'occhio si adatta passando dal cortile alla penombra del Santo
   const p = camera.position, dentro = Math.abs(p.x) < 15.5 && Math.abs(p.z) < 5 && p.y > 2 && p.y < 17 && $('#spaccato').getAttribute('aria-pressed') !== 'true', voluta = dentro ? Math.min(espGiorno, .95) * 1.05 : dentroReggia(p) ? Math.min(espGiorno, 1.7) * 1.75 : espGiorno; // dentro, di notte, la luce è quella delle lucerne di sempre
-  suoni(buio, dentro);
+  suoni(buio, p, camera.getWorldDirection(guarda), $('#spaccato').getAttribute('aria-pressed') !== 'true');
   if (Math.abs(voluta - esposizione) > .002) esposizione += (voluta - esposizione) * Math.min(1, dt * 1.8); renderer.toneMappingExposure = esposizione;
   sala += (+dentro - sala) * Math.min(1, dt * 2.5); colore?.ora(esposizione, ...luceOra, sala); fiammelle?.tremola(t);
   camera.updateMatrixWorld(); camera.matrixWorld.toArray(posa); posa[16] = camera.fov; posa[17] = camera.near;
