@@ -49,6 +49,21 @@ Tessere altimetriche pubbliche "Terrarium" (AWS Terrain Tiles), livello 14, circ
 - Vegetazione: le specie e alcuni luoghi vengono dalle fonti (palme, mirti e olivi sul Monte degli Ulivi, Ne 8:15; terrazze coltivate e irrigate nella valle; giardino del re presso la Porta della Fonte, Ne 3:15; vite e fico di casa, 1Re 4:25; issopo sui muri, 1Re 4:33). La stagione scelta è la primavera, dopo le piogge. Posizione, numero e le altre specie (cipressi, lentisco, ginestra, salvia, mandorli, capperi) sono illustrativi.
 - Percorsi dei racconti: le tappe sono bibliche, il tragitto fra una e l'altra è indicativo.
 
+## Notte e raggi di luce
+| Che cosa si vede | Fonte | Parte illustrativa |
+|---|---|---|
+| Luna piena | la festa del settimo mese, etanim (1Re 8:2); luna piena per il giorno della festa (Sl 81:3) | la data di metà mese vale per tutte le notti |
+| Stelle | Gb 38:31, 32 nomina costellazioni come Chima e Chesil | catalogo Hipparcos fino alla magnitudine 5,6, portato al 1026 a.E.V. con la sola precessione |
+| Fuoco acceso sull'altare di notte | non doveva spegnersi (Le 6:12, 13) | quanto illumina il cortile |
+| Persone nel cortile di notte | chi stava di notte nella casa di Geova (Sl 134:1); cantori in servizio giorno e notte (1Cr 9:33) | numero e posizioni |
+| Candelabri accesi | dalla sera alla mattina (Eso 27:20, 21); ogni sera (2Cr 13:11) | di giorno restano accesi solo per scelta visiva |
+| Lucerne nelle case | la lampada che non si spegne di notte (Pr 31:18) | quali case, e che siano meno a notte fonda |
+| Fumo sull'altare dell'incenso | mattina e crepuscolo (Eso 30:7, 8) | si vede a ogni ora |
+| Finestre a strombatura | 1Re 6:4 | misure, e il lato largo verso l'interno: il testo non dice da che parte |
+
+I fasci di sole seguono la posizione vera del sole: nel Santo entra dalle finestre a sud fra le 10 e le 14 circa. La loro intensità è accentuata.
+Catalogo delle stelle: d3-celestial 0.7.35 di Olaf Frohn (BSD-3-Clause, testo in `docs/licenze/d3-celestial.txt`), ricavato da Hipparcos; conversione in `scripts/build-stelle.mjs`.
+
 ## Strumenti
 Texture generate con Patina (`tools/patina`), modelli organici con Blender (`tools/blender`), three.js. Caratteri Alegreya e Alegreya Sans (licenza OFL).
 

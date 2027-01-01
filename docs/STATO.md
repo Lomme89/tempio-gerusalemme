@@ -10,6 +10,7 @@ Sito: https://lomme89.github.io/tempio-gerusalemme/ (si aggiorna a ogni push su 
 - Braccia e mani rifatte su tutte le figure (`tools/blender/ossa.py`): la presa decide polso, gomito e spalla, le dita si chiudono a contatto. Per provarne una: i limiti superati compaiono con ` !` nel registro di `persone.py`.
 - Mestieri in città: macinatrice, tessitrice, vasaio, mercante, pastore, guardia. Il corpo è di un'altra figura (`volto` in `persone.py`, `VOLTO` in `src/persone.js`); i posti sono in `elenco()`, gli oggetti in `src/arredi.js`. Niente impostor: versione media fino a 150 m, poi la sagoma.
 - Palazzi reali rifatti (`src/reggia.js`): sale, cortili, arredi, recinti con porte, vie d'accesso. Luce degli interni in `src/interni.js`: le stanze sono scatole scritte in `src/reggia-pianta.js`, da aggiornare se si spostano i muri.
+- Notte e raggi di luce (`src/notte.js`, `src/raggi.js`): luna piena, stelle, crepuscolo, lucerne nelle case, fuoco dell'altare, fasci di sole nelle sale. Le luci notturne si aggiungono sull'immagine in `src/resa.js`; le lucerne sono due per punto in una mappa di 1,5 m. Le scatole delle sale vengono da `src/reggia-pianta.js`.
 
 ## Da fare
 0. Palazzi: misurare i fotogrammi al secondo su una scheda grafica vera (provati solo con disegno via software) e rifare gli impostori se serve.

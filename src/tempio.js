@@ -36,18 +36,20 @@ function casa() {
   const c = new Costruttore(C), P = 'pietraC', I = 'intaglioC', O = 'oroC', L = 'cedroC';
   const H = 30, TOP = F + H;                                // altezza interna 30 cubiti [B 1Re 6:2]
   // Finestre alte del Santo (1Re 6:4) e aperture dei tre piani laterali
-  const fin = [-3, 4.5, 12, 19.5, 27].map(x => [x - .8, x + .8, F + 22.5, F + 25.5]);
+  // A strombatura: strette fuori, larghe dentro (il verso è un'ipotesi), così il sole entra di sbieco
+  const fin = [-3, 4.5, 12, 19.5, 27].map(x => [x - .8, x + .8, F + 22.5, F + 25.5]), larghe = fin.map(([a, b, u, w]) => [a - 1.2, b + 1.2, u - 1.9, w + .7]);
   // Muri della casa: arretrano a ogni piano perché le travi non entrino nella muratura [B 1Re 6:6]
   const spess = [[F, F + 6, 14.2], [F + 6, F + 12, 13.2], [F + 12, F + 18, 12.2], [F + 18, TOP + 3.4, 12.2]];
   for (const [y0, y1, e] of spess) {
-    const f = y1 > F + 20 ? fin : [];
-    c.muro(P, 'x', -30.2, 35, y0, y1, -e, -10.2, f).muro(P, 'x', -30.2, 35, y0, y1, 10.2, e, f);
+    if (y1 > F + 20) { const t = e - .5; c.muro(P, 'x', -30.2, 35, y0, y1, -e, -t, fin).muro(P, 'x', -30.2, 35, y0, y1, t, e, fin).muro(P, 'x', -30.2, 35, y0, y1, -t, -10.2, larghe).muro(P, 'x', -30.2, 35, y0, y1, 10.2, t, larghe);
+      fin.forEach(([a0, a1, u0, u1], i) => { const [b0, b1, w0, w1] = larghe[i], S = [[a0, u0], [a1, u0], [a1, u1], [a0, u1]], D = [[b0, w0], [b1, w0], [b1, w1], [b0, w1]]; for (const v of [-1, 1]) { const p = []; for (let k = 0; k < 4; k++) { const j = (k + 1) % 4, A = [...S[k], v * t], B = [...S[j], v * t], Q = [...D[j], v * 10], R = [...D[k], v * 10]; p.push(...(v > 0 ? [A, B, Q, A, Q, R] : [A, Q, B, A, R, Q]).flat()); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); c.add(O, g); } });
+    } else c.muro(P, 'x', -30.2, 35, y0, y1, -e, -10.2).muro(P, 'x', -30.2, 35, y0, y1, 10.2, e);
     c.box(P, -20 - e, -30.2, y0, y1, -e, e);
   }
   const porta = [[-2.5, 2.5, F, F + 10]];                  // larghezza 1/4 della parete [B 1Re 6:33]
   c.muro(P, 'z', -10.2, 10.2, F, TOP + 3.4, 30.2, 35, porta);
   // Rivestimento interno: cedro intagliato e oro
-  c.muro(I, 'x', -30, 30, F, TOP, -10.2, -10, fin).muro(I, 'x', -30, 30, F, TOP, 10, 10.2, fin);
+  c.muro(I, 'x', -30, 30, F, TOP, -10.2, -10, larghe).muro(I, 'x', -30, 30, F, TOP, 10, 10.2, larghe);
   c.box(I, -30.2, -30, F, TOP, -10, 10).muro(I, 'z', -10, 10, F, TOP, 30, 30.2, porta);
   // Divisione fra Santo e Santissimo; porta larga 1/5 della parete [B 1Re 6:31]
   c.muro(I, 'z', -10, 10, F, TOP, -10.5, -9.5, [[-2, 2, F, F + 9]]);

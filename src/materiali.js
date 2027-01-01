@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { finestre } from './notte.js';
 import { invecchia, telo, RUMORE } from './invecchia.js';
 
 import { texturaViva, sdoppia } from './flusso.js';
@@ -42,6 +43,7 @@ export const M = {
   muroCasa: pbr('muro_casa', { vertexColors: true, color: 0xfff1de }), pietrame: pbr('casa', { vertexColors: true, color: 0xe2cca4 }), tettoCasa: pbr('intonaco', { vertexColors: true, color: 0xd9c6a4 }),
   trave: patina('ramo', { vertexColors: true, color: new THREE.Color(1.25, 1.08, .9), normalScale: new THREE.Vector2(1.4, 1.4) }), frasche: patina('paglia', { vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color(1.15, 1.1, .95) }),
   buio: new THREE.MeshStandardMaterial({ color: 0x17120d, roughness: 1 }),
+  buioCasa: finestre(new THREE.MeshStandardMaterial({ color: 0x17120d, roughness: 1 }), true), buioR: finestre(new THREE.MeshStandardMaterial({ color: 0x17120d, roughness: 1 }), false), // la sera vi si accendono le lucerne
   acqua: new THREE.MeshPhysicalMaterial({ color: 0x24484d, roughness: .04, metalness: 0, clearcoat: 1 }),
   sezione: new THREE.MeshStandardMaterial({ color: 0x9c4a35, roughness: .95 }),
   cortina: new THREE.MeshStandardMaterial({ color: 0x3b2f86, roughness: .85, side: THREE.DoubleSide }),

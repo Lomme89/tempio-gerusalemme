@@ -26,6 +26,9 @@ import { creaQuote } from './quote.js';
 import { creaArredi, disponi, NOMI } from './arredi.js';
 import { anticipa } from './modelli.js';
 import { creaFumo } from './fumo.js';
+import { NOTTE, astri, cieloNotturno, creaStelle, mappaLucerne } from './notte.js';
+import { raggiIn } from './raggi.js';
+import { SALE } from './reggia-pianta.js';
 import { aggiornaSchiere, perCompilare, tutteInOmbra, tutte as schiere, rifai } from './schiera.js';
 import { ktx, avviaFlusso, bozzePronte, collegaFlusso, apriFlusso, statoFlusso } from './flusso.js';
 import { preparaAtlanti } from './impostori.js';
@@ -56,7 +59,7 @@ const orbita = new OrbitControls(camera, renderer.domElement);
 Object.assign(orbita, { enableDamping: true, dampingFactor: .08, maxPolarAngle: 1.53, minDistance: 3, maxDistance: 2200, zoomToCursor: true });
 
 // ---- Luce: sole alla latitudine di Gerusalemme (31,8° N), giornata di autunno (inaugurazione nel mese di etanim)
-const cielo = new Sky(); cielo.material.fragmentShader = cielo.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'texColor = mix( texColor, vec3( dot( texColor, vec3( .3, .5, .2 ) ) ) * vec3( 1.03, 1., .95 ), grigio ); gl_FragColor = vec4( min( texColor * .40, vec3( 40. ) ), 1.0 );').replace('uniform float showSunDisc;', 'uniform float showSunDisc, grigio;'); cielo.material.uniforms.grigio = { value: 0 }; // rapporto cielo/sole realistico
+const cielo = new Sky(); cielo.material.fragmentShader = cielo.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'texColor = mix( texColor, vec3( dot( texColor, vec3( .3, .5, .2 ) ) ) * vec3( 1.03, 1., .95 ), grigio ); gl_FragColor = vec4( min( texColor * .40, vec3( 40. ) ), 1.0 );').replace('uniform float showSunDisc;', 'uniform float showSunDisc, grigio;'); cielo.material.uniforms.grigio = { value: 0 }; cieloNotturno(cielo.material); const stelle = await creaStelle(); scena.add(stelle); // rapporto cielo/sole realistico
  cielo.scale.setScalar(8000); scena.add(cielo);
 Object.entries({ rayleigh: 1.1, mieCoefficient: .0045, mieDirectionalG: .8, cloudCoverage: .27, cloudDensity: .5 }).forEach(([k, v]) => (cielo.material.uniforms[k].value = v));
 const sole = new THREE.DirectionalLight(0xffffff, 4);
@@ -73,20 +76,22 @@ function ombraLontana() {
 const scenaAria = new THREE.Scene(), cuboAria = new THREE.WebGLCubeRenderTarget(64, { type: THREE.HalfFloatType }), occhioAria = new THREE.CubeCamera(.1, 9000, cuboAria); let valle = 0; scenaAria.add(cielo.clone());
 // Per la luce ambiente: il cielo senza disco solare, più il terreno illuminato che rimanda luce calda dal basso
 const scenaEnv = new THREE.Scene(), terraEnv = new THREE.Mesh(new THREE.CircleGeometry(8000, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial()); terraEnv.position.y = -30; scenaEnv.add(cielo.clone(), terraEnv);
-const pmrem = new THREE.PMREMGenerator(renderer), dirSole = new THREE.Vector3(); let envCielo, ombraVecchia = '', espGiorno = 1, resa = null, luceOra = [1, 0], fumo, sonde, ferma = 0; const soleBase = new THREE.Vector3();
+const pmrem = new THREE.PMREMGenerator(renderer), dirSole = new THREE.Vector3(); let envCielo, ombraVecchia = '', espGiorno = 1, buio = 0, resa = null, luceOra = [1, 0], fumo, sonde, ferma = 0; const soleBase = new THREE.Vector3();
+const LUNA = 1;
 function impostaOra(h) {
-  const H = (h - 12) * 15 * Math.PI / 180, la = 31.78 * Math.PI / 180, de = -4 * Math.PI / 180;
-  const alt = Math.asin(Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(H));
-  dirSole.set(-Math.cos(de) * Math.sin(H), Math.sin(alt), Math.sin(la) * Math.cos(de) * Math.cos(H) - Math.cos(la) * Math.sin(de)).normalize();
+  const { H, alt, sole: dSole, luna, notte, crep } = astri(h), U = cielo.material.uniforms, diNotte = alt < -.05;
+  dirSole.copy(diNotte ? luna : dSole); // di notte la stessa luce fa da luna piena
   const basso = 1 - THREE.MathUtils.smoothstep(alt, .02, .55), giorno = THREE.MathUtils.smoothstep(alt, -.04, .12);
   sole.color.setRGB(1, .955 - .25 * basso, .87 - .46 * basso); sole.intensity = 8.5 * giorno * (1 - .35 * basso);
-  cielo.material.uniforms.sunPosition.value.copy(dirSole); cielo.material.uniforms.rayleigh.value = 1.1 + 1.3 * basso;
+  if (diNotte) { sole.color.setRGB(.60, .76, 1); sole.intensity = LUNA * THREE.MathUtils.smoothstep(-alt, .05, .3); } buio = notte; NOTTE.notte.value = notte; NOTTE.soglia.value = notte * (h > 12 ? .72 - .09 * Math.max(0, h - 19.5) : .22 + .1 * Math.max(0, h - 4.5)); stelle.ora(H, 5 * notte);
+  U.crep.value = crep; U.tramonto.value = THREE.MathUtils.smoothstep(-alt, -.045, .03) * (1 - THREE.MathUtils.smoothstep(-alt, .03, .24)); U.luna.value.copy(luna); U.chiaroLuna.value = THREE.MathUtils.smoothstep(-alt, -.02, .2); U.cloudCoverage.value = .27 * (1 - THREE.MathUtils.smoothstep(-alt, -.03, .12)); fumo && (fumo.fuoco.value = .5 * notte);
+  cielo.material.uniforms.sunPosition.value.copy(dSole).setY(Math.max(dSole.y, -.028)); cielo.material.uniforms.rayleigh.value = 1.1 + 1.3 * basso;
   luceOra = [giorno, basso]; espGiorno = .66 + 1.3 * (1 - giorno) + .25 * basso;
-  terraEnv.material.color.setRGB(.33, .27, .19).multiply(sole.color).multiplyScalar(sole.intensity * Math.max(0, Math.sin(alt)) / Math.PI + .06);
+  terraEnv.material.color.setRGB(.33, .27, .19).multiply(sole.color).multiplyScalar(sole.intensity * Math.max(0, Math.sin(alt)) / Math.PI + .002 + .058 * crep);
   { const u = cielo.material.uniforms, nubi = u.cloudCoverage.value; u.showSunDisc.value = 0; u.cloudCoverage.value = 0; u.grigio.value = .12; occhioAria.update(renderer, scenaAria); u.cloudCoverage.value = nubi; valle = h < 12 ? THREE.MathUtils.smoothstep(basso, .15, .9) * giorno : 0; if (resa) resa.mix.uniforms.valle.value = valle; }
   cielo.material.uniforms.showSunDisc.value = 0; cielo.material.uniforms.grigio.value = .45; envCielo?.dispose(); envCielo = pmrem.fromScene(scenaEnv, 0, .1, 9000); cielo.material.uniforms.showSunDisc.value = 1; cielo.material.uniforms.grigio.value = 0;
-  scena.environment = envCielo.texture; scena.environmentIntensity = 1; fumo?.luce.copy(sole.color).multiplyScalar(sole.intensity * .13).addScalar(.06); sonde?.avvia(); ferma = 0; lontanaVecchia = performance.now();
-  $('#ora-testo').textContent = `${Math.floor(h)}:${String(Math.floor((h % 1) * 60 / 5) * 5).padStart(2, '0')}`; ombraVecchia = '';
+  scena.environment = envCielo.texture; scena.environmentIntensity = 1; fumo?.luce.copy(sole.color).multiplyScalar(sole.intensity * .13).addScalar(.005 + .055 * crep); sonde?.avvia(); ferma = 0; lontanaVecchia = performance.now();
+  if (resa) resa.luci.value = notte; $('#ora-testo').textContent = `${Math.floor(h) % 24}:${String(Math.floor((h % 1) * 60 / 5) * 5).padStart(2, '0')}`; ombraVecchia = '';
 }
 // Una sola mappa d'ombra che segue lo sguardo: fitta da vicino, ampia da lontano
 function aggiornaOmbra(centro, dist) {
@@ -143,8 +148,14 @@ perCompilare(true); renderer.setRenderTarget(bersaglio); await renderer.compileA
 if (!parametri.has("nosonde")) sonde.avvia();
 
 // ---- Post-produzione
+/** Chiarore che esce di sera dalle porte: case con la lucerna accesa e portoni dei palazzi. */
+function luciSoglia() {
+  const p = new THREE.Vector3(), l = citta.posti.case_.filter(c => c.porta).map(c => { p.set(c.porta[0], c.porta[2] + 1.25, c.porta[1] + .35).applyMatrix4(c.m); return [p.x, p.y, p.z, c.luci[0]]; });
+  for (const s of SALE) for (const [x, y, z, nx, nz, larga] of s.vani) if (larga < 2) l.push([x - nx * .9, y, z - nz * .9, 0]); return l;
+}
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
 resa = new Resa(scena, camera, fumo.punti, leggero); resa.mix.uniforms.sole.value = dirSole; resa.conNubi(cielo.material.uniforms); resa.conAcqua(acque.acqua, acque.mat, () => true); if (leggero) acque.mat.defines.PASSI = 0; resa.tempo = !senza.has('tempo'); if (senza.has('contatto')) resa.mix.uniforms.contatto.value = 0; if (senza.has('occlusione')) resa.mix.uniforms.usaAo.value = 0; if (senza.has('nuvole')) resa.mix.uniforms.nubi.value = 0; resa.mix.uniforms.cieloAria.value = cuboAria.texture; resa.mix.uniforms.valle.value = valle; if (senza.has('aria')) resa.mix.uniforms.foschia.value = .3;
+resa.conLuci(mappaLucerne(luciSoglia()), new THREE.Vector3(96.6 * C, 9.6 * C + 1, 0)); resa.luci.value = buio;
 composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(LW(), LH());
 composer.addPass(resa);
 const colore = senza.has('colore') ? null : new Colore(); let sala = 0; if (colore) composer.addPass(colore); else composer.addPass(new UnrealBloomPass(new THREE.Vector2(LW(), LH()), .05, .4, 6)); if (!colore) composer.addPass(new OutputPass());
@@ -181,6 +192,7 @@ const VISTE = {
   tempio: () => { spaccato(false); vola(new THREE.Vector3(92, 27, 58), new THREE.Vector3(14, 5, 3)); },
   interno: () => { spaccato(false); vola(new THREE.Vector3(12.6, 5.6, 1.6), new THREE.Vector3(-6, 6.0, -.2)); },
   citta: () => { spaccato(false); vola(new THREE.Vector3(430, 270, 860), new THREE.Vector3(30, -35, 250)); },
+  notte: () => { spaccato(false); $('#ora').value = 20; impostaOra(20); vola(new THREE.Vector3(112, 13, 34), new THREE.Vector3(16, 7, -2)); },
   ulivi: () => { spaccato(false); $('#ora').value = 8.5; impostaOra(8.5); vola(new THREE.Vector3(640, quota(640, 60) + 22, 60), new THREE.Vector3(40, -10, 110)); },
 };
 document.querySelectorAll('[data-vista]').forEach(b => (b.onclick = () => { chiudi(); VISTE[b.dataset.vista](); }));
@@ -242,13 +254,14 @@ function fotogramma(dt = .016, t = 0) {
   const dist = cammina ? 60 : camera.position.distanceTo(orbita.target); camera.near = cammina ? .12 : THREE.MathUtils.clamp(dist * .012, .08, 6); camera.updateProjectionMatrix();
   aggiornaOmbra(cammina ? camera.position : orbita.target, dist);
   // Esposizione: l'occhio si adatta passando dal cortile alla penombra del Santo
-  const p = camera.position, dentro = Math.abs(p.x) < 15.5 && Math.abs(p.z) < 5 && p.y > 2 && p.y < 17 && $('#spaccato').getAttribute('aria-pressed') !== 'true', voluta = espGiorno * (dentro ? 1.05 : dentroReggia(p) ? 1.75 : 1);
+  const p = camera.position, dentro = Math.abs(p.x) < 15.5 && Math.abs(p.z) < 5 && p.y > 2 && p.y < 17 && $('#spaccato').getAttribute('aria-pressed') !== 'true', voluta = dentro ? Math.min(espGiorno, .95) * 1.05 : dentroReggia(p) ? Math.min(espGiorno, 1.7) * 1.75 : espGiorno; // dentro, di notte, la luce è quella delle lucerne di sempre
   if (Math.abs(voluta - esposizione) > .002) esposizione += (voluta - esposizione) * Math.min(1, dt * 1.8); renderer.toneMappingExposure = esposizione;
   sala += (+dentro - sala) * Math.min(1, dt * 2.5); colore?.ora(esposizione, ...luceOra, sala); fiammelle?.tremola(t);
   camera.updateMatrixWorld(); camera.matrixWorld.toArray(posa); posa[16] = camera.fov; posa[17] = camera.near;
   if (posa.some((v, i) => Math.abs(v - posaPrima[i]) > (i > 11 && i < 15 ? 4e-4 : 2e-5))) { ferma = 0; for (let i = 0; i < 18; i++) posaPrima[i] = posa[i]; }
   arredi.visible = citta.case.visible; arredi.userData.aggiorna(camera.position); const gente = persone.userData.aggiorna(camera.position), erba = suoloVivo.aggiorna(camera, !volo && ferma === 0 && !cammina), schiere = aggiornaSchiere(camera, sole, dirSole); suoloVivo.componi(camera, schiere > 0);
   const stanze = citta.reggia.aggiorna(camera.position); if (erba || gente || stanze || schiere > 1) { ferma = 0; renderer.shadowMap.needsUpdate = true; }
+  resa.raggi(raggiIn(camera.position), sole);
   if (sonde.lavora(ferma > 3 ? 9 : 0)) ferma = Math.min(ferma, 6);
   resa.n = Math.min(resa.n, ferma); ferma++; persone.userData.seme.value = resa.n;
   if (resa.n && resa.n < FERMI) { const [, , r, a] = resa.tremolio(); lato1.set(-dirSole.z, 0, dirSole.x).normalize(); lato2.crossVectors(dirSole, lato1); sole.position.copy(soleBase).addScaledVector(lato1, Math.cos(a) * r * 1300).addScaledVector(lato2, Math.sin(a) * r * 1300); renderer.shadowMap.needsUpdate = true; }
@@ -260,7 +273,7 @@ addEventListener('resize', () => { camera.aspect = LW() / LH(); camera.updatePro
 camera.position.set(150, 60, 110); orbita.target.set(14, 5, 3); VISTE.tempio();
 if (parametri.has('luogo')) { const l = LUOGHI.find(l => l.id === parametri.get('luogo')); if (l) apri(l); }
 fotogramma(); apriFlusso(); $('#carico').classList.add('via'); setTimeout(() => $('#carico').remove(), 900);
-window.app = { acque, schiere, rifai, flusso: statoFlusso, arredi, persone, minuti, resa, sonde, suolo, camminata, muri: () => muri, esciPiedi, THREE, composer, sole, scena, camera, orbita, renderer, VISTE, apri, racconta, RACCONTI, LUOGHI, impostaOra, spaccato, entraPiedi, tempio, citta, fotogramma, fineVolo() { if (volo) volo.t = .999; }, pronta() { esposizione = espGiorno * (dentroReggia(camera.position) ? 1.75 : 1); if (colore) colore.pronto = false; sala = +(Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17); }, colore, fiammelle };
+window.app = { acque, schiere, rifai, flusso: statoFlusso, arredi, persone, minuti, resa, sonde, suolo, camminata, muri: () => muri, esciPiedi, THREE, composer, sole, scena, camera, orbita, renderer, VISTE, apri, racconta, RACCONTI, LUOGHI, impostaOra, spaccato, entraPiedi, tempio, citta, fotogramma, fineVolo() { if (volo) volo.t = .999; }, pronta() { esposizione = dentroReggia(camera.position) ? Math.min(espGiorno, 1.7) * 1.75 : Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17 ? Math.min(espGiorno, .95) * 1.05 : espGiorno; if (colore) colore.pronto = false; sala = +(Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17); }, colore, fiammelle };
 // A immagine finita si muove solo il fumo: 30 disegni al secondo bastano e la scheda riposa. Ogni gesto risveglia subito.
 let sveglia = 0, disegnato = 0; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove', 'resize']) addEventListener(e, () => (sveglia = performance.now()), { passive: true, capture: true });
 renderer.setAnimationLoop(ms => { if (resa.n >= FERMI && !volo && !cammina && performance.now() - sveglia > 250 && ms - disegnato < 31) return; disegnato = ms; orologio.update(ms); fotogramma(THREE.MathUtils.clamp(orologio.getDelta(), 0, .05), ms / 1000); });

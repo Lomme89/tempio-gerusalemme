@@ -5,6 +5,8 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 const vert = 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }';
 const comune = `varying vec2 u; uniform sampler2D prof,col; uniform mat4 inv; uniform vec2 px; uniform float seme;
   vec3 P(vec2 c){ vec4 q=inv*vec4(vec3(c,texture2D(prof,c).r)*2.-1.,1.); return q.xyz/q.w; }`;
+import { GLSL_LUCERNE, NOTTE } from './notte.js';
+import { GLSL_RAGGI } from './raggi.js';
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 export const FERMI = 72; // fotogrammi accumulati a camera ferma
 
@@ -43,8 +45,8 @@ export class Resa extends Pass {
             if(nuovi!=0u) g+=min(texture2D(col,(vec2(c*2)+.5)*px).rgb,vec3(6.))*conta(nuovi)/32.*smoothstep(0.,.15,-dot(G.xyz,v)/l)*(1.-smoothstep(R*.6,R,l)); }
           vis+=1.-conta(mO)/32.; }
         gl_FragColor=vec4(g/fette,vis/fette); }`);
-    this.mix = mat({ ao: { value: this.ra.texture }, mondo: { value: new THREE.Matrix4() }, sole: { value: new THREE.Vector3() }, cieloAria: { value: null }, foschia: { value: 1 }, valle: { value: 0 }, pxAo: { value: new THREE.Vector2() }, usaAo: { value: leggero ? .6 : 1 }, occhioY: { value: 0 }, pro: { value: new THREE.Matrix4() }, contatto: { value: 1 }, nubi: { value: 1 }, noiseMap: { value: null }, cloudCoverage: { value: 0 }, cloudScale: { value: 0 }, cloudElevation: { value: .5 } },
-      `uniform sampler2D ao; uniform vec2 pxAo; uniform mat4 mondo; uniform vec3 sole; uniform samplerCube cieloAria; uniform float foschia,valle,usaAo,occhioY,contatto,nubi,cloudCoverage,cloudScale,cloudElevation; uniform mat4 pro; uniform sampler2D noiseMap;
+    this.luci = { value: 0 }; this.mix = mat({ notte: this.luci, soglia: NOTTE.soglia, lucerne: { value: null }, fuocoP: { value: new THREE.Vector3() }, fuocoI: { value: 420 }, Enotte: { value: .04 }, quantoRaggi: { value: 0 }, rb0: { value: new THREE.Vector3() }, rb1: { value: new THREE.Vector3() }, incenso: { value: new THREE.Vector4() }, luceR: { value: new THREE.Color() }, mappaR: { value: null }, matR: { value: new THREE.Matrix4() }, ao: { value: this.ra.texture }, mondo: { value: new THREE.Matrix4() }, sole: { value: new THREE.Vector3() }, cieloAria: { value: null }, foschia: { value: 1 }, valle: { value: 0 }, pxAo: { value: new THREE.Vector2() }, usaAo: { value: leggero ? .6 : 1 }, occhioY: { value: 0 }, pro: { value: new THREE.Matrix4() }, contatto: { value: 1 }, nubi: { value: 1 }, noiseMap: { value: null }, cloudCoverage: { value: 0 }, cloudScale: { value: 0 }, cloudElevation: { value: .5 } },
+      `uniform sampler2D ao; uniform vec2 pxAo; uniform mat4 mondo; uniform vec3 sole; uniform samplerCube cieloAria; uniform float foschia,valle,usaAo,occhioY,contatto,nubi,cloudCoverage,cloudScale,cloudElevation; uniform mat4 pro; uniform sampler2D noiseMap; uniform float Enotte; ${NORMALE} ${GLSL_LUCERNE} ${GLSL_RAGGI}
       // Aria: densità che cala con la quota, sommata esattamente lungo lo sguardo (h: metri in cui si riduce a un terzo)
       float strato(float y,float sale,float d,float h){ float k=sale*d/h; return exp(-clamp((y+60.)/h,-1.5,30.))*d*(abs(k)<1e-3?1.-k*.5:(1.-exp(-clamp(k,-30.,30.)))/k); }
       // Gli stessi cumuli disegnati nel cielo, proiettati a terra lungo il sole; quota e posizione scelte (dalle 8 alle 17) perché passino sulle colline e non sul tempio né sulla città
@@ -67,6 +69,8 @@ export class Resa extends Pass {
           float sl=1.-c.a; // parte di luce che viene dal sole: l'occlusione riguarda quasi solo il resto
           float via=0.; if(sl>.02){ if(contatto>0.&&-p.z<140.) via=ombraContatto(p)*.85*contatto*smoothstep(140.,90.,-p.z); if(nubi>0.) via=max(via,ombraNubi((mondo*vec4(p*vera/dp,1.)).xyz)*.78*nubi); }
           x*=(1.-sl*via)*mix(1.,s.a,usaAo*(1.-.72*sl)); x+=s.rgb*tinta*.42*usaAo*(1.-.6*smoothstep(.2,1.,l));
+          // Lucerne e fuoco dell'altare: quanto rimanda la superficie si ricava dalla sua luce ambiente
+          if(notte>0.&&-p.z<900.) x+=min(c.rgb*c.a/Enotte,vec3(.6))*mix(1.,s.a,.7)*luciNotte((mondo*vec4(p,1.)).xyz,normalize(mat3(mondo)*normale(u,p)));
           vec3 dir=normalize(mat3(mondo)*p); float dist=length(p); if(dist>6500.) dist=vera; if(dist>3000.) dist=3000.+2400.*log(1.+(dist-3000.)/2400.); // oltre i 3 km l'aria pesa meno: i monti di Moab restano una sagoma
           // Visibilità di circa 12 km, da giornata con un po' di polvere; il blu si perde prima, quindi i piani medi virano all'azzurro
           float piena=dist/(dist+500.); // i primi passi restano limpidi: il mondo è piccolo e l'aria va capita, non subita
@@ -74,6 +78,7 @@ export class Resa extends Pass {
           // La luce diffusa è quella del cielo dietro, all'orizzonte: il lontano vi si fonde e non è mai più chiaro di esso
           vec3 v=textureCube(cieloAria,normalize(vec3(dir.x,max(dir.y,.008),dir.z))).rgb; v*=min(1.,3./max(v.r,max(v.g,v.b))); float lv=dot(v,vec3(.2126,.7152,.0722)); v=mix(v,lv*vec3(1.06,1.,.90),.45*(1.-smoothstep(1500.,6000.,dist)));
           x=x*T+v*(1.-T); }
+        if(quantoRaggi>0.) x=raggi(x,mondo[3].xyz,(mondo*vec4(d<1.?p:p*.1,1.)).xyz,fract(52.9829189*fract(dot(gl_FragCoord.xy+seme*5.588238,vec2(.06711056,.00583715)))));
         gl_FragColor=vec4(max(x,0.),-p.z); }`);
     this.acc = mat({ vecchio: { value: null }, nuovo: { value: this.rc.texture }, peso: { value: 1 } }, `uniform sampler2D vecchio,nuovo; uniform float peso; void main(){ vec4 n=texture2D(nuovo,u); if(!(n.r<1e4&&n.g<1e4&&n.b<1e4)) n=vec4(0.,0.,0.,1.); gl_FragColor=peso>=1.?n:mix(texture2D(vecchio,u),n,peso); }`);
     // In movimento: il fotogramma prima, riportato al posto giusto dalla profondità (la scena è ferma, si muove solo l'occhio)
@@ -101,6 +106,9 @@ export class Resa extends Pass {
   /** Acqua: si disegna dopo l'accumulo, sull'immagine già pulita; ne legge colore e profondità per rifrazione e riflessi. */
   conAcqua(scena, mat, attiva) { this.scenaAcqua = scena; this.acquaAttiva = attiva; Object.assign(mat.uniforms, { prof: this.un.prof, col: this.un.col, inv: this.un.inv, px: this.un.px, cieloAria: this.mix.uniforms.cieloAria, pro: { value: new THREE.Matrix4() } }); this.matAcqua = mat; }
   conNubi(u) { for (const k of ['noiseMap', 'cloudCoverage', 'cloudScale', 'cloudElevation']) this.mix.uniforms[k] = u[k]; }
+  conLuci(mappa, fuoco) { const u = this.mix.uniforms; u.lucerne.value = mappa; u.fuocoP.value.copy(fuoco); }
+  /** Fasci di sole nella stanza in cui si trova l'occhio: r = { b: scatola, incenso, forza } oppure null. */
+  raggi(r, sole) { const u = this.mix.uniforms; u.quantoRaggi.value = r && sole.shadow.map ? r.forza : 0; if (!r) return; u.rb0.value.fromArray(r.b); u.rb1.value.fromArray(r.b, 3); u.incenso.value.set(...(r.incenso ?? [0, 0, 0, 0])); u.luceR.value.copy(sole.color).multiplyScalar(sole.intensity); u.mappaR.value = sole.shadow.map?.depthTexture ?? null; u.matR.value = sole.shadow.matrix; }
   dispose() { for (const r of [this.rs, this.ra, this.rm, this.rg, this.rc, ...this.h]) r.dispose(); }
   /** Spostamento di meno di un pixel e del sole entro il suo disco, da chiamare prima del rendering. */
   tremolio() { const i = this.n; return i ? [halton(i, 2) - .5, halton(i, 3) - .5, Math.sqrt(halton(i, 5)) * .0062, halton(i, 7) * 6.2832] : [0, 0, 0, 0]; }
