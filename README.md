@@ -24,6 +24,8 @@ Ricostruzione 3D da esplorare nel browser: https://lomme89.github.io/tempio-geru
 - `docs/FONTI.md`: fonti, misure e ciò che è ipotesi
 - `src/arredi.js`: oggetti, animali e vigne, con versione semplice da lontano
 - `src/orizzonti.js`: da terra non disegna ciò che case e pendii nascondono
+- `src/rimbalzo.js`: luce che rimbalza fra case e strade, rifatta a ogni cambio d'ora
+- `src/nubi.js`: cumuli a volume, calcolati una volta per ora e tenuti come immagine della cupola; fanno anche l'ombra a terra
 - `src/pelo.js`: pelo degli animali da vicino (gusci)
 - `src/partenza.js`: scelta del punto da cui partire a piedi (scena, pianta o nome di un luogo)
 - `src/piedi.js`: camminata in prima persona; `src/quote.js`: quota del suolo visibile
@@ -51,7 +53,7 @@ A runtime: `src/schiera.js` sceglie il dettaglio di ogni copia e scarta ciò che
 - Ombre del sole in due mappe: una vicina che segue chi guarda, una fissa per tutta la città (`ombraLontana` in `src/main.js`), sfumate l'una nell'altra.
 - All'aperto: ombre di contatto, ombre delle nuvole e luce attraverso foglie e tende.
 - `?misura` mostra fotogrammi al secondo, tempo della scheda grafica e risoluzione in uso (si tocca per copiare); `?fissa` tiene la risoluzione piena anche in movimento.
-- `?senza=colore,fiamme,riflessi,tempo,contatto,nuvole,trasparenze,aria,lontananze,specchi,ombrefuoco,ruvido,bagnato,scintille` spegne i singoli effetti, anche uno solo, per confrontarli.
+- `?senza=colore,fiamme,riflessi,tempo,contatto,nuvole,trasparenze,aria,lontananze,specchi,rimbalzo,ombrefuoco,ruvido,bagnato,scintille` spegne i singoli effetti, anche uno solo, per confrontarli.
 
 ## Pubblicazione
 

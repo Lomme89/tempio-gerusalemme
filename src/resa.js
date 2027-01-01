@@ -1,6 +1,5 @@
 // Resa: scena in HDR -> occlusione e rimbalzo nello spazio schermo -> prospettiva aerea -> accumulo a camera ferma -> fumo
 import * as THREE from 'three';
-const NOISE_CELLS = 32; // come in Sky.js di three
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 const vert = 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }';
 const comune = `varying vec2 u; uniform sampler2D prof,col; uniform mat4 inv; uniform vec2 px; uniform float seme;
@@ -54,20 +53,14 @@ export class Resa extends Pass {
           vis+=1.-conta(mO)/32.; }
         gl_FragColor=vec4(g/fette,vis/fette); }`);
     this.luci = { value: 0 }; this.mix = mat({ notte: this.luci, soglia: NOTTE.soglia, lucerne: { value: null }, fuocoP: { value: new THREE.Vector3() }, fuocoI: { value: 420 }, Enotte: { value: .04 }, quantoRaggi: { value: 0 }, fasci: { value: null }, ao: { value: this.ra.texture }, mondo: { value: new THREE.Matrix4() }, sole: { value: new THREE.Vector3() }, cieloAria: { value: null }, foschia: { value: 1 }, valle: { value: 0 }, pxAo: { value: new THREE.Vector2() }, pxAo2: { value: new THREE.Vector2() }, usaAo: { value: leggero ? .6 : 1 }, occhioY: { value: 0 }, pro: { value: new THREE.Matrix4() }, contatto: { value: 1 }, nubi: { value: 1 }, noiseMap: { value: null }, cloudCoverage: { value: 0 }, cloudScale: { value: 0 }, cloudElevation: { value: .5 } },
-      `uniform sampler2D ao; uniform vec2 pxAo,pxAo2; uniform mat4 mondo; uniform vec3 sole; uniform samplerCube cieloAria; uniform float foschia,valle,usaAo,occhioY,contatto,nubi,cloudCoverage,cloudScale,cloudElevation; uniform mat4 pro; uniform sampler2D noiseMap; uniform float Enotte; uniform float quantoRaggi; uniform sampler2D fasci; ${NORMALE} ${GLSL_LUCERNE}
+      `uniform sampler2D ao; uniform vec2 pxAo,pxAo2; uniform mat4 mondo; uniform vec3 sole; uniform samplerCube cieloAria; uniform float foschia,valle,usaAo,occhioY,contatto,nubi; uniform sampler2D ombraA,ombraB; uniform vec4 nubiK; uniform mat4 pro; uniform float Enotte; uniform float quantoRaggi; uniform sampler2D fasci; ${NORMALE} ${GLSL_LUCERNE}
       #ifdef RIMBALZO
 ${GLSL_RIMBALZO}
       #endif
       // Aria: densità che cala con la quota, sommata esattamente lungo lo sguardo (h: metri in cui si riduce a un terzo)
       float strato(float y,float sale,float d,float h){ float k=sale*d/h; return exp(-clamp((y+60.)/h,-1.5,30.))*d*(abs(k)<1e-3?1.-k*.5:(1.-exp(-clamp(k,-30.,30.)))/k); }
-      // Gli stessi cumuli disegnati nel cielo, proiettati a terra lungo il sole; quota e posizione scelte (dalle 8 alle 17) perché passino sulle colline e non sul tempio né sulla città
-      float H1(vec2 i){ vec3 p=fract(vec3(i.xyx)*.1031); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
-      float V1(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(H1(i),H1(i+vec2(1.,0.)),f.x),mix(H1(i+vec2(0.,1.)),H1(i+1.),f.x),f.y)*2.-1.; }
-      vec2 ott(vec2 p){ return vec2(p.x*.8+p.y*.6,p.y*.8-p.x*.6)*2.08; }
-      float ombraNubi(vec3 w){ const float Q=350.; w.xz-=vec2(-1650.,-500.); vec3 d=normalize(vec3(w.x,0.,w.z)+sole*((Q-w.y)/max(sole.y,.12))+vec3(0.,w.y,0.)); vec2 b=d.xz*(2./(sqrt(d.y*d.y+.015)+d.y)/mix(1.,.1,cloudElevation))*cloudScale,p=b*600.;
-        #define NB(q,l) textureLod(noiseMap,(q)/${NOISE_CELLS}.,l).r
-        float m=.55*NB(p,0.); p=ott(p); m=(m+.275*NB(p,0.))*.72+.5; p=ott(p); m+=.12*NB(p,1.)*.8; p=ott(p); m+=.06*NB(p,1.)*.8;
-        float e=cloudCoverage*(1.-cloudCoverage),t=1.-clamp(cloudCoverage+V1(b*150.+vec2(2.1,1.3))*e*.65,0.,1.); return smoothstep(t-.03,t+.16,m); }
+      // Ombra delle nuvole (nubi.js): il punto scivola lungo il sole fino al piano della mappa
+      float ombraNubi(vec3 w){ vec2 q=(w.xz-sole.xz*(w.y/max(sole.y,.05)))/12000.+.5,b=min(q,1.-q); float o=1.-mix(texture2D(ombraA,q).r,texture2D(ombraB,q).r,nubiK.y); return o*nubiK.x*smoothstep(0.,.04,min(b.x,b.y)); }
       // Ombre sottili che la mappa d'ombra non vede: erba, ciottoli, pieghe. Pochi passi nella profondità verso il sole
       float ombraContatto(vec3 p){ vec3 s=transpose(mat3(mondo))*sole; float lu=clamp(-p.z*.045,.10,1.1),sp=clamp(lu*.4,.04,.35),mi=.004-p.z*.0018,k=fract(52.9829189*fract(dot(gl_FragCoord.xy+seme*5.588238,vec2(.06711056,.00583715)))),o=0.;
         for(float i=0.;i<${leggero ? 8 : 14}.;i++){ float f=(i+k)/${leggero ? 8 : 14}.; f*=mix(f,1.,.4); vec3 q=p+s*lu*f; if(q.z>-.05) break; vec4 c=pro*vec4(q,1.); vec2 v=c.xy/c.w*.5+.5; if(v.x<0.||v.y<0.||v.x>1.||v.y>1.) break; float g=P(v).z-q.z; if(g>mi&&g<sp){ o=1.-f*f; break; } } return o; }
@@ -141,7 +134,7 @@ ${GLSL_RIMBALZO}
   conAcqua(scena, mat, attiva) { this.scenaAcqua = scena; this.acquaAttiva = attiva; Object.assign(mat.uniforms, { prof: this.un.prof, col: this.un.col, inv: this.un.inv, px: this.pxFuori, cieloAria: this.mix.uniforms.cieloAria, pro: { value: new THREE.Matrix4() } }); this.matAcqua = mat; }
   /** Luce rimbalzata della città, da rimbalzo.js. */
   conRimbalzo(u) { Object.assign(this.mix.uniforms, u); (this.mix.defines ??= {}).RIMBALZO = ''; this.mix.needsUpdate = true; }
-  conNubi(u) { for (const k of ['noiseMap', 'cloudCoverage', 'cloudScale', 'cloudElevation']) this.mix.uniforms[k] = u[k]; }
+  conNubi(u) { Object.assign(this.mix.uniforms, u); }
   conLuci(mappa, fuoco) { const u = this.mix.uniforms; u.lucerne.value = mappa; u.fuocoP.value.copy(fuoco); }
   /** Fasci di sole nella stanza in cui si trova l'occhio: r = { b: scatola, incenso, forza } oppure null. */
   raggi(r, sole) { const u = this.fasci.uniforms; u.quantoRaggi.value = r && sole.shadow.map ? r.forza : 0; if (!r) return; u.rb0.value.fromArray(r.b); u.rb1.value.fromArray(r.b, 3); u.incenso.value.set(...(r.incenso ?? [0, 0, 0, 0])); u.luceR.value.copy(sole.color).multiplyScalar(sole.intensity); u.mappaR.value = sole.shadow.map?.depthTexture ?? null; u.matR.value = sole.shadow.matrix; }

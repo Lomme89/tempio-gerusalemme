@@ -14,6 +14,7 @@ Sito: https://lomme89.github.io/tempio-gerusalemme/ (si aggiorna a ogni push su 
 - Palazzi reali rifatti (`src/reggia.js`): sale, cortili, arredi, recinti con porte, vie d'accesso. Luce degli interni in `src/interni.js`: le stanze sono scatole scritte in `src/reggia-pianta.js`, da aggiornare se si spostano i muri.
 - Ritmo, riflessi e ombre del fuoco (`src/ritmo.js`, `src/specchi.js`, `coperta` in `src/notte.js`): vedi la fine di `STUDIO_RESA.md`. Guadagno da misurare su una scheda vera con `?misura`
 - Ricostruzione da meno punti (`sale` in `src/resa.js`, scala decisa da `src/ritmo.js`, trame più nitide con `conNitore` in `src/luce.js`) e orizzonti di occlusione (`src/orizzonti.js`): vedi la fine di `STUDIO_RESA.md`.
+- Luce rimbalzata in città (`src/rimbalzo.js`) e nuvole a volume (`src/nubi.js`): si calcolano sulla scheda grafica a ogni cambio d'ora, a pezzetti; niente da scaricare. Non ancora misurate su un telefono vero.
 - Notte e raggi di luce (`src/notte.js`, `src/raggi.js`): luna piena, stelle, crepuscolo, lucerne nelle case, fuoco dell'altare, fasci di sole nelle sale. Le luci notturne si aggiungono sull'immagine in `src/resa.js`; le lucerne sono due per punto in una mappa di 1,5 m. Le scatole delle sale vengono da `src/reggia-pianta.js`.
 
 ## Da fare

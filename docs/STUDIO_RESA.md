@@ -55,7 +55,7 @@ Due fatti del progetto semplificano molto: la scena è quasi tutta ferma, e a ca
 - Riferimenti: Brucks (impostor ottaedrici), GPU Gems 3 cap. 21, arycama.github.io (parallasse e profondità del pixel), Instant Impostors per Blender.
 
 ## 6. Ombre delle nuvole
-- **Fatto (30/12/2026):** stesse nuvole del cielo, ma spostate: la posizione è scelta perché dalle 8 alle 17 il tempio resti al sole. Quindi forma uguale, posizione no.
+- **Rifatto (1/1/2027):** ora vengono dalle nuvole a volume (`src/nubi.js`, in fondo): ombra e nuvola coincidono davvero, e la corsia fra la città e il sole resta sgombra per scelta.
 - **Moderno:** Beer shadow map da nuvole volumetriche; `@takram/three-clouds` funziona in WebGL ma è pesante: 60 fps su una 4090 in 4K al livello Ultra [letta].
 - **Per noi:** la stessa funzione di nuvole del cielo proiettata sul terreno lungo il sole. Quasi gratis, e ombra e nuvola coincidono. Dà vita alle vedute dall'alto.
 
@@ -154,3 +154,18 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - **Misura** (via software, 384×240, strada, in movimento, al 50%): errore 2,14 contro 2,77 senza storia; dettaglio 2,67 contro 2,32 (immagine ferma: 3,87). A piena risoluzione l'errore in movimento è 1,28.
 - **Orizzonti (`src/orizzonti.js`):** da Downs, Akenine-Möller, Séquin, "Occlusion Horizons for Driving Through Urban Scenery", I3D 2001 [ricerca, solo riassunto]. Nascondono solo case e terreno; mura e palazzi non contano ancora come ostacoli. Si guarda anche da 1,1 m più avanti nel verso in cui si cammina, così dietro gli angoli nulla compare in ritardo.
 - **Misura:** su 36 punti nelle vie, triangoli delle schiere circa -45%, zero punti visibili tolti per errore (con la posizione falsata apposta il controllo li trova). Ricalcolo dell'orizzonte: circa 2 ms ogni metro percorso.
+
+## Luce rimbalzata in città (1/1/2027)
+
+- L'idea iniziale era calcolarla prima con Blender e scaricarla. Non serve: la città vista dall'alto è una mappa di quote (620×1220 m, 1 punto al metro) e i raggi si lanciano lì dentro, sulla scheda grafica, a ogni cambio d'ora. Niente da scaricare e vale per qualunque ora, non solo per quelle preparate.
+- Griglia di 2 m (3 m sui telefoni), quattro altezze dal suolo, 192 raggi per punto (120 sui telefoni). Si tiene lo **scarto** dalla luce di un prato aperto, che i materiali già usano: colore e direzione. `resa.js` lo applica solo alla parte di luce che non viene dal sole.
+- Un solo rimbalzo di sole, più una stima fissa dei successivi. Colori medi di intonaco e terra, non quelli di ogni casa. Case e muri contano, piante e tende no. Forza 0,55: a piena forza le vie in ombra diventavano troppo scure e arancioni.
+- Cortile e tempio restano alle loro sonde.
+
+## Nuvole a volume (1/1/2027)
+
+- Base piatta a 1250 m, cime fino a 2750 m [scelta nostra: cumuli di bel tempo, non un dato storico]. Densità da rumore Perlin-Worley in 3D, come nei giochi recenti.
+- Luce: assorbimento verso il sole e tre ordini di diffusione approssimati, ognuno più debole e meno direzionale.
+- Il conto è pesante ma il cielo è fermo: si fa una volta per ora e resta un'immagine della cupola (4096×1024, 3072×768 sui telefoni). Poi bastano due letture per punto di cielo.
+- L'immagine tiene luce del sole, luce del cielo, distanza e copertura: il colore lo mette il cielo.
+- La luce ambiente usa ancora le nuvole piatte di Sky.

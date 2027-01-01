@@ -45,14 +45,16 @@ export function creaRimbalzo(renderer, { dirSole, cubo, leggero }) {
   const u = { rb0: { value: null }, rb1: { value: null }, rbBase: { value: null }, rbK: { value: new THREE.Vector4(NX, NZ, S, 0) }, rbA0: { value: new THREE.Vector3(1, 1, 1) }, rbA1: { value: new THREE.Vector3() } }, prossimo = { A0: new THREE.Vector3(), A1: new THREE.Vector3() };
   const passa = (m, t) => { const era = renderer.getRenderTarget(), ac = renderer.autoClear; renderer.autoClear = false; quad.material = m; renderer.setRenderTarget(t); quad.render(renderer); renderer.setRenderTarget(era); renderer.autoClear = ac; };
   return {
-    uniforms: u, get attivo() { return coda.length > 0 || fai; }, forza: .9,
+    uniforms: u, get attivo() { return coda.length > 0 || fai; }, forza: .55,
     /** Mappa delle quote: la città vista dall'alto. nascondi(): lascia solo ciò che è solido; restituisce come rimettere a posto. */
     fotografa(scena, nascondi) {
       const c = new THREE.OrthographicCamera(-LX / 2, LX / 2, LZ / 2, -LZ / 2, 1, 900), rimetti = nascondi(), ov = scena.overrideMaterial, bg = scena.background, su = renderer.shadowMap.needsUpdate, col = renderer.getClearColor(new THREE.Color()).clone(), al = renderer.getClearAlpha(), tm = renderer.toneMapping;
-      c.position.set(X0 + LX / 2, 500, Z0 + LZ / 2); c.up.set(0, 0, -1); c.lookAt(X0 + LX / 2, 0, Z0 + LZ / 2); c.updateMatrixWorld(); scena.overrideMaterial = quota; scena.background = null; renderer.shadowMap.needsUpdate = false; renderer.setClearColor(0x000000, 1); renderer.setRenderTarget(alto); renderer.clear(); renderer.render(scena, c);
-      const d = new Uint16Array(LX * LZ * 4); renderer.readRenderTargetPixels(alto, 0, 0, LX, LZ, d); renderer.setRenderTarget(null); scena.overrideMaterial = ov; scena.background = bg; renderer.shadowMap.needsUpdate = su; renderer.setClearColor(col, al); rimetti();
+      c.position.set(X0 + LX / 2, 500, Z0 + LZ / 2); c.up.set(0, 0, -1); c.lookAt(X0 + LX / 2, 0, Z0 + LZ / 2); c.updateMatrixWorld(); scena.overrideMaterial = quota; scena.background = null; renderer.shadowMap.needsUpdate = false; renderer.setClearColor(0x000000, 1);
+      const inVirgola = new THREE.WebGLRenderTarget(LX, LZ, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); // i telefoni garantiscono la rilettura solo da questo formato
+      for (const t of [alto, inVirgola]) { renderer.setRenderTarget(t); renderer.clear(); renderer.render(scena, c); }
+      const d = new Float32Array(LX * LZ * 4); renderer.readRenderTargetPixels(inVirgola, 0, 0, LX, LZ, d); inVirgola.dispose(); renderer.setRenderTarget(null); scena.overrideMaterial = ov; scena.background = bg; renderer.shadowMap.needsUpdate = su; renderer.setClearColor(col, al); rimetti();
       // Base della griglia: il terreno, o il piano lastricato che lo copre (la quota più bassa nei dintorni)
-      const H = (i, j) => THREE.DataUtils.fromHalfFloat(d[((LZ - 1 - Math.min(LZ - 1, Math.max(0, j))) * LX + Math.min(LX - 1, Math.max(0, i))) * 4]), b = new Uint16Array(NX * NZ);
+      const H = (i, j) => d[((LZ - 1 - Math.min(LZ - 1, Math.max(0, j))) * LX + Math.min(LX - 1, Math.max(0, i))) * 4], b = new Uint16Array(NX * NZ);
       for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = Math.round((i + .5) * S), e = Math.round((j + .5) * S); let m = 1e9; for (let p = -5; p <= 5; p += 2) for (let q = -5; q <= 5; q += 2) m = Math.min(m, H(a + p, e + q)); b[j * NX + i] = THREE.DataUtils.toHalfFloat(Math.max(m, quotaT(X0 + (i + .5) * S, Z0 + (j + .5) * S))); }
       base = new THREE.DataTexture(b, NX, NZ, THREE.RedFormat, THREE.HalfFloatType); base.minFilter = base.magFilter = THREE.LinearFilter; base.needsUpdate = true; un.base.value = u.rbBase.value = base; pronto = true; if (fai) this.avvia();
     },

@@ -12,6 +12,7 @@ import './interni.js';
 import { dentroReggia, suoloReggia } from './reggia.js';
 import { creaSonde } from './sonde.js';
 import { creaRimbalzo } from './rimbalzo.js';
+import { cieloConNubi, creaNubi } from './nubi.js';
 import { creaSuolo } from './suolo.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -64,7 +65,7 @@ const orbita = new OrbitControls(camera, renderer.domElement);
 Object.assign(orbita, { enableDamping: true, dampingFactor: .08, maxPolarAngle: 1.53, minDistance: 3, maxDistance: 2200, zoomToCursor: true });
 
 // ---- Luce: sole alla latitudine di Gerusalemme (31,8° N), giornata di autunno (inaugurazione nel mese di etanim)
-const cielo = new Sky(); cielo.material.fragmentShader = cielo.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'texColor = mix( texColor, vec3( dot( texColor, vec3( .3, .5, .2 ) ) ) * vec3( 1.03, 1., .95 ), grigio ); gl_FragColor = vec4( min( texColor * .40, vec3( 40. ) ), 1.0 );').replace('uniform float showSunDisc;', 'uniform float showSunDisc, grigio;'); cielo.material.uniforms.grigio = { value: 0 }; cieloNotturno(cielo.material); const stelle = await creaStelle(); scena.add(stelle); // rapporto cielo/sole realistico
+const cielo = new Sky(); cielo.material.fragmentShader = cielo.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'texColor = mix( texColor, vec3( dot( texColor, vec3( .3, .5, .2 ) ) ) * vec3( 1.03, 1., .95 ), grigio ); gl_FragColor = vec4( min( texColor * .40, vec3( 40. ) ), 1.0 );').replace('uniform float showSunDisc;', 'uniform float showSunDisc, grigio;'); cielo.material.uniforms.grigio = { value: 0 }; const nubi = creaNubi(renderer, { leggero }); cieloConNubi(cielo.material, nubi.uniforms); cieloNotturno(cielo.material); const stelle = await creaStelle(); scena.add(stelle); // rapporto cielo/sole realistico
  cielo.scale.setScalar(8000); scena.add(cielo);
 Object.entries({ rayleigh: 1.1, mieCoefficient: .0045, mieDirectionalG: .8, cloudCoverage: .27, cloudDensity: .5 }).forEach(([k, v]) => (cielo.material.uniforms[k].value = v));
 const sole = new THREE.DirectionalLight(0xffffff, 4);
@@ -95,7 +96,7 @@ function impostaOra(h) {
   terraEnv.material.color.setRGB(.33, .27, .19).multiply(sole.color).multiplyScalar(sole.intensity * Math.max(0, Math.sin(alt)) / Math.PI + .002 + .058 * crep);
   { const u = cielo.material.uniforms, nubi = u.cloudCoverage.value; u.showSunDisc.value = 0; u.cloudCoverage.value = 0; u.grigio.value = .12; occhioAria.update(renderer, scenaAria); u.cloudCoverage.value = nubi; valle = h < 12 ? THREE.MathUtils.smoothstep(basso, .15, .9) * giorno : 0; if (resa) resa.mix.uniforms.valle.value = valle; }
   cielo.material.uniforms.showSunDisc.value = 0; cielo.material.uniforms.grigio.value = .45; envCielo?.dispose(); envCielo = pmrem.fromScene(scenaEnv, 0, .1, 9000); cielo.material.uniforms.showSunDisc.value = 1; cielo.material.uniforms.grigio.value = 0;
-  scena.environment = envCielo.texture; scena.environmentIntensity = 1; fumo?.luce.copy(sole.color).multiplyScalar(sole.intensity * .13).addScalar(.005 + .055 * crep); sonde?.avvia(); rimbalzo?.avvia(terraEnv.material.color, sole); ferma = 0; lontanaVecchia = performance.now();
+  scena.environment = envCielo.texture; scena.environmentIntensity = 1; fumo?.luce.copy(sole.color).multiplyScalar(sole.intensity * .13).addScalar(.005 + .055 * crep); sonde?.avvia(); rimbalzo?.avvia(terraEnv.material.color, sole); nubi.avvia(sole, dirSole, diNotte ? 0 : U.cloudCoverage.value / .27); ferma = 0; lontanaVecchia = performance.now();
   if (resa) resa.luci.value = notte; $('#ora-testo').textContent = `${Math.floor(h) % 24}:${String(Math.floor((h % 1) * 60 / 5) * 5).padStart(2, '0')}`; ombraVecchia = '';
 }
 // Una sola mappa d'ombra che segue lo sguardo: fitta da vicino, ampia da lontano
@@ -160,7 +161,7 @@ function luciSoglia() {
   for (const s of SALE) for (const [x, y, z, nx, nz, larga] of s.vani) if (larga < 2) l.push([x - nx * .9, y, z - nz * .9, 0]); return l;
 }
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
-resa = new Resa(scena, camera, fumo.punti, leggero); resa.mix.uniforms.sole.value = dirSole; resa.conNubi(cielo.material.uniforms); resa.conAcqua(acque.acqua, acque.mat, () => true); if (leggero) acque.mat.defines.PASSI = 0; resa.tempo = !senza.has('tempo'); if (senza.has('specchi')) resa.specchi = false; if (senza.has('ombrefuoco')) (resa.mix.defines ??= {}).SENZA_OMBRE_FUOCO = ''; if (senza.has('contatto')) resa.mix.uniforms.contatto.value = 0; if (senza.has('occlusione')) resa.mix.uniforms.usaAo.value = 0; if (senza.has('nuvole')) resa.mix.uniforms.nubi.value = 0; resa.mix.uniforms.cieloAria.value = cuboAria.texture; resa.mix.uniforms.valle.value = valle; if (senza.has('aria')) resa.mix.uniforms.foschia.value = .3;
+resa = new Resa(scena, camera, fumo.punti, leggero); resa.mix.uniforms.sole.value = dirSole; resa.conNubi(nubi.uOmbra); resa.conAcqua(acque.acqua, acque.mat, () => true); if (leggero) acque.mat.defines.PASSI = 0; resa.tempo = !senza.has('tempo'); if (senza.has('specchi')) resa.specchi = false; if (senza.has('ombrefuoco')) (resa.mix.defines ??= {}).SENZA_OMBRE_FUOCO = ''; if (senza.has('contatto')) resa.mix.uniforms.contatto.value = 0; if (senza.has('occlusione')) resa.mix.uniforms.usaAo.value = 0; if (senza.has('nuvole')) { resa.mix.uniforms.nubi.value = 0; nubi.spegni(); } resa.mix.uniforms.cieloAria.value = cuboAria.texture; resa.mix.uniforms.valle.value = valle; if (senza.has('aria')) resa.mix.uniforms.foschia.value = .3;
 resa.conLuci(mappaLucerne(luciSoglia()), new THREE.Vector3(96.6 * C, 9.6 * C + 1, 0)); resa.luci.value = buio;
 // Luce rimbalzata nelle vie: conta ciò che è solido, non piante, tende, oggetti e persone
 if (!senza.has('rimbalzo')) { rimbalzo = creaRimbalzo(renderer, { dirSole, cubo: cuboAria.texture, leggero }); resa.conRimbalzo(rimbalzo.uniforms); rimbalzo.avvia(terraEnv.material.color, sole);
@@ -283,7 +284,7 @@ function fotogramma(dt = .016, t = 0) {
   arredi.visible = citta.case.visible; arredi.userData.aggiorna(camera.position); const gente = persone.userData.aggiorna(camera.position), erba = suoloVivo.aggiorna(camera, !volo && ferma === 0 && !cammina), schiere = aggiornaSchiere(camera, sole, dirSole); suoloVivo.componi(camera, schiere > 0);
   const stanze = citta.reggia.aggiorna(camera.position); if (erba || gente || stanze || schiere > 1) { ferma = 0; renderer.shadowMap.needsUpdate = true; }
   resa.raggi(raggiIn(camera.position), sole);
-  if (sonde.lavora(ferma > 3 ? 9 : 0)) ferma = Math.min(ferma, 6); if (rimbalzo?.lavora()) ferma = Math.min(ferma, 2);
+  if (sonde.lavora(ferma > 3 ? 9 : 0)) ferma = Math.min(ferma, 6); if (rimbalzo?.lavora() || !rimbalzo?.attivo && nubi.lavora()) ferma = Math.min(ferma, 2);
   const adesso = performance.now(), passato = adesso - primaF; primaF = adesso; if (resa.conScala(ritmo.inizio(adesso, resa.n >= FERMI ? 0 : passato, muove))) ferma = 0;
   resa.n = Math.min(resa.n, ferma); ferma++; persone.userData.seme.value = resa.n;
   if (resa.n && resa.n < FERMI) { const [, , r, a] = resa.tremolio(); lato1.set(-dirSole.z, 0, dirSole.x).normalize(); lato2.crossVectors(dirSole, lato1); sole.position.copy(soleBase).addScaledVector(lato1, Math.cos(a) * r * 1300).addScaledVector(lato2, Math.sin(a) * r * 1300); renderer.shadowMap.needsUpdate = true; }
@@ -296,7 +297,7 @@ camera.position.set(150, 60, 110); orbita.target.set(14, 5, 3); VISTE.tempio();
 if (parametri.has('luogo')) { const l = LUOGHI.find(l => l.id === parametri.get('luogo')); if (l) apri(l); }
 if (parametri.has('fresca')) { const u = new URL(location.href); u.searchParams.delete('fresca'); history.replaceState(null, '', u); } // vedi index.html
 fotogramma(); apriFlusso(); $('#carico').classList.add('via'); setTimeout(() => $('#carico').remove(), 900);
-window.app = { ritmo, partenza, scegliPartenza, acque, schiere, rifai, flusso: statoFlusso, arredi, persone, minuti, resa, sonde, suolo, camminata, rimbalzo, muri: () => muri, esciPiedi, THREE, composer, sole, scena, camera, orbita, renderer, VISTE, apri, racconta, RACCONTI, LUOGHI, impostaOra, spaccato, entraPiedi, tempio, citta, fotogramma, fineVolo() { if (volo) volo.t = .999; }, pronta() { esposizione = dentroReggia(camera.position) ? Math.min(espGiorno, 1.7) * 1.75 : Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17 ? Math.min(espGiorno, .95) * 1.05 : espGiorno; if (colore) colore.pronto = false; sala = +(Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17); }, colore, fiammelle };
+window.app = { ritmo, partenza, scegliPartenza, acque, schiere, rifai, flusso: statoFlusso, arredi, persone, minuti, resa, sonde, suolo, camminata, rimbalzo, nubi, cielo, muri: () => muri, esciPiedi, THREE, composer, sole, scena, camera, orbita, renderer, VISTE, apri, racconta, RACCONTI, LUOGHI, impostaOra, spaccato, entraPiedi, tempio, citta, fotogramma, fineVolo() { if (volo) volo.t = .999; }, pronta() { esposizione = dentroReggia(camera.position) ? Math.min(espGiorno, 1.7) * 1.75 : Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17 ? Math.min(espGiorno, .95) * 1.05 : espGiorno; if (colore) colore.pronto = false; sala = +(Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17); }, colore, fiammelle };
 // A immagine finita si muove solo il fumo: 30 disegni al secondo bastano e la scheda riposa. Ogni gesto risveglia subito.
 let sveglia = 0, disegnato = 0; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove', 'resize']) addEventListener(e, () => (sveglia = performance.now()), { passive: true, capture: true });
-renderer.setAnimationLoop(ms => { if (resa.n >= FERMI && !volo && !cammina && performance.now() - sveglia > 250 && ms - disegnato < 31) return; disegnato = ms; orologio.update(ms); fotogramma(THREE.MathUtils.clamp(orologio.getDelta(), 0, .05), ms / 1000); });
+renderer.setAnimationLoop(ms => { if (resa.n >= FERMI && !rimbalzo?.attivo && !nubi.attivo && !volo && !cammina && performance.now() - sveglia > 250 && ms - disegnato < 31) return; disegnato = ms; orologio.update(ms); fotogramma(THREE.MathUtils.clamp(orologio.getDelta(), 0, .05), ms / 1000); });
