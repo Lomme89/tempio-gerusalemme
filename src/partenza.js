@@ -17,9 +17,9 @@ export function puntoLibero(cam, x, z) {
 }
 
 /** Se davanti c'è un muro, la direzione libera più vicina a quella voluta. */
-export function giroLibero(cam, x, z, giro) {
+export function giroLibero(cam, x, z, giro, basta = 7) {
   const vista = g => { let d = .5; while (d < 9 && cam.libero(x - Math.sin(g) * d, z - Math.cos(g) * d)) d += .5; return d; }; let m = giro, dm = vista(giro);
-  for (let i = 1; i <= 8 && dm < 7; i++) for (const v of [i, -i]) { const g = giro + v * Math.PI / 8, d = vista(g); if (d > dm + 1) { dm = d; m = g; } } return m;
+  for (let i = 1; i <= 8 && dm < basta; i++) for (const v of [i, -i]) { const g = giro + v * Math.PI / 8, d = vista(g); if (d > dm + 1) { dm = d; m = g; } } return m;
 }
 
 /** a: { scena, camera, tela, resa, renderer, terra, camminata, nome(x, z), prepara(), parti(x, z, giro), vola(pos, mira), iniziale: [x, z, giro], sveglia() } */
@@ -31,7 +31,8 @@ export function creaPartenza(a) {
   const s = { attiva: false, punto: null }, px = new Float32Array(4), dir = new THREE.Vector3(), q = new THREE.Vector3();
   const avviso = t => { testo.replaceChildren(t); };
   function metti(x, z, giro, libera = false) { const p = puntoLibero(a.camminata, x, z); if (!p) { avviso('Qui non si può camminare. Tocca un altro punto.'); return false; }
-    if (libera) giro = giroLibero(a.camminata, ...p, giro); s.punto = [p[0], p[1], giro]; const y = a.terra(...p); g.position.set(p[0], y + .06, p[1]); const n = q.set(a.terra(p[0] - .4, p[1]) - a.terra(p[0] + .4, p[1]), .8, a.terra(p[0], p[1] - .4) - a.terra(p[0], p[1] + .4)).normalize(); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), giro)); g.visible = true;
+    giro = giroLibero(a.camminata, ...p, giro, libera ? 7 : 4); // verso un luogo scelto ci si gira solo se il muro è proprio davanti
+    s.punto = [p[0], p[1], giro]; const y = a.terra(...p); g.position.set(p[0], y + .06, p[1]); const n = q.set(a.terra(p[0] - .4, p[1]) - a.terra(p[0] + .4, p[1]), .8, a.terra(p[0], p[1] - .4) - a.terra(p[0], p[1] + .4)).normalize(); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), giro)); g.visible = true;
     const nome = a.nome(...p); testo.replaceChildren('Partenza: ', Object.assign(document.createElement('b'), { textContent: nome || 'punto scelto' })); a.sveglia(); return true; }
   /** Il punto del mondo sotto il dito: si legge la profondità dell'ultimo fotogramma. */
   function sotto(cx, cy) { const b = a.tela.getBoundingClientRect(), u = (cx - b.left) / b.width, v = 1 - (cy - b.top) / b.height, t = a.resa.h[0]; a.renderer.readRenderTargetPixels(t, Math.min(t.width - 1, Math.floor(u * t.width)), Math.min(t.height - 1, Math.floor(v * t.height)), 1, 1, px); const z = px[3];
