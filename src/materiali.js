@@ -5,7 +5,7 @@ import { texturaViva, sdoppia } from './flusso.js';
 
 const cache = {}, METALLI = new Set(['rame', 'oro', 'oro_intagliato']);
 // Lato in metri di ogni texture Patina (tile_size delle ricette in tools/patina)
-export const LATO = { pietra_tempio: 5, lastricato: 6, muro_casa: 6, rame: 1.2, oro: 1.5, oro_intagliato: 4.45, cedro: 2, casa: 4, mura: 7, intonaco: 4, terra: 5, coccio: .6, vimini: .3, tela: .2, ramo: .5, argilla: 1, basalto: .5, paglia: .8, pane: .4, greto: 2, roccia: 4, acciottolato: 3 };
+export const LATO = { pietra_tempio: 5, lastricato: 6, muro_casa: 6, rame: 1.2, oro: 1.5, oro_intagliato: 4.45, cedro: 2, casa: 4, mura: 7, intonaco: 4, terra: 5, coccio: .6, vimini: .3, tela: .2, ramo: .5, argilla: 1, basalto: .5, paglia: .8, pane: .4, greto: 2, roccia: 4, acciottolato: 3, avorio: .6, cedro_riquadri: 1.2, tappeto: 1.6 };
 
 export function texture(nome) {
   if (cache[nome]) return cache[nome];
@@ -49,6 +49,7 @@ export const M = {
   brace: new THREE.MeshStandardMaterial({ color: 0x1a0d07, emissive: 0xff5a14, emissiveIntensity: 2.4, roughness: 1 }),
   fiamma: new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 4.6, 1.5) }),
   tenda: patina('tela', { side: THREE.DoubleSide }),
+  oroR: pbr('oro'), riquadri: pbr('cedro_riquadri'), avorio: patina('avorio'), tappeto: patina('tappeto', { side: THREE.DoubleSide }), // reggia: pannelli di cedro, avorio intagliato, tessuti di lana
 };
 telo(M.telo, .3); telo(M.tenda, .35); telo(M.frasche, .18, .3);
 // Copie per l'edificio: solo queste vengono tagliate dallo spaccato

@@ -25,7 +25,7 @@ Ricostruzione 3D da esplorare nel browser: https://lomme89.github.io/tempio-geru
 - `src/arredi.js`: oggetti, animali e vigne, con versione semplice da lontano
 - `src/piedi.js`: camminata in prima persona; `src/quote.js`: quota del suolo visibile
 
-Modelli (Blender 5.2, `blender -b --factory-startup --python <script> -- <uscita> -`): `arredi.py` e `animali.py` → `asset/modelli/arredi`, `acque.py` (grotta, massi, lastre) → `asset/modelli/acque`, `sacri.py` → `asset/modelli/sacri` (il rilievo dei carrelli nasce da `pannello.py`), `toro.py`, `persone.py` + `compatta.cjs` → `asset/modelli/persone`. Texture: `tools/patina/pack.py <nome>`.
+Modelli (Blender 5.2, `blender -b --factory-startup --python <script> -- <uscita> -`): `arredi.py` e `animali.py` → `asset/modelli/arredi`, `acque.py` (grotta, massi, lastre) → `asset/modelli/acque`, `sacri.py`, `reggia.py` (palazzi) → `asset/modelli/reggia`, `sacri.py` → `asset/modelli/sacri` (il rilievo dei carrelli nasce da `pannello.py`), `toro.py`, `persone.py` + `compatta.cjs` → `asset/modelli/persone`. Texture: `tools/patina/pack.py <nome>`.
 
 ## Prestazioni e risorse compresse
 

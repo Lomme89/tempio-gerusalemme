@@ -59,6 +59,10 @@ export const ASSI = [
   { nome: 'Via delle Pecore', w: 3.8, da: CORTE_EST, per: [[162, -88]], a: in_('pecore') },
   { nome: 'Via della Reggia', w: 3.8, da: PIEDE, per: [[36, 290]], a: [36, 160] },
   { nome: 'Via dei Portici', w: 3.8, da: [128, 306], per: [TRONO, [118, 180]], a: [66, 180] },
+  { nome: 'Via del re', w: 3.8, fissi: [], da: [43, 205], a: [27, 205] }, // dal pianerottolo della scalinata alla porta del palazzo, attraverso la Via della Reggia
+  { nome: 'Via della Foresta', w: 3.8, fissi: [], da: PIEDE, per: [[65, 299]], a: [70.5, 276] },
+  { nome: 'Via del trono', w: 3.2, fissi: [], da: TRONO, a: [118.5, 206] },
+  { nome: 'Via di Davide', w: 3.4, fissi: [], da: [31, 484], a: [14, 494] },
   { nome: 'Via di cinta a ponente', w: 3.2, da: in_('pecore'), per: [[20, -124], [-66, -90]], a: [-66, 84] }, // più a sud la reggia arriva alle mura
   { nome: 'Via sotto la reggia', w: 3.2, da: PIEDE, a: [-14, 298] },
 ];
@@ -78,11 +82,13 @@ export function anulari(ok, quota) {
   for (let s = 0; s < tot + 1; s += 14) { const p = punto(s); if (!p || p[0] < 0 && p[1] > 125 && p[1] < 285) continue; if (distLinea(p, interno, false) < 24) { chiudi(); continue; } // dietro la reggia il passaggio è chiuso
 if (!ok(...p) || prima && (Math.abs(quota(...p) - quota(...prima)) > 5.5 || Math.hypot(p[0] - prima[0], p[1] - prima[1]) > 34)) { chiudi(); if (!ok(...p)) continue; } c.push(p); prima = p; } chiudi(); return o;
 }
+/** Accessi ai palazzi: niente case davanti alle porte e ai pianerottoli. */
+const SGOMBRI = [[24, 48, 199, 211], [60, 73, 226, 239], [56, 75, 262, 304], [112, 121, 201, 211], [7, 21, 485, 499]];
 /** Aree occupate e funzioni "si può passare" / "si può costruire". */
 export function campo() {
   const edifici = [[G.x0 - 2, G.x1 + 4, G.z0 - 2, G.z1 + 4], [S.x0 - 1.2, S.x1 + 1.2, S.z0, S.z1], [E.x0, E.x1 + 1.2, E.z0 - 1.2, E.z1 + 1.2], ...Object.values(TERRAZZE).map(([a, b, d, e]) => [a, b, d, e])], dentro = (x, z, m) => edifici.some(([a, b, d, e]) => x > a - m && x < b + m && z > d - m && z < e + m), can = canale.filter((q, i) => i % 6 === 0 && q.z < 720).map(q => [q.x, q.z]);
   const nel = (x, z, m) => inPoligono([x, z], mura) && distLinea([x, z], mura, true) > m, in0 = (x, z, m) => Math.hypot(x - PORTA_INTERNA[0], z - PORTA_INTERNA[1]) < 4 || distLinea([x, z], interno, false) > m;
   return { mura, interno, PIAZZE: { edifici }, vietati: (x, z) => dentro(x, z, 0), strada: (x, z) => nel(x, z, 6) && !dentro(x, z, 3.2) && in0(x, z, 4.5),
-    costruibile: (x, z, m = 0) => nel(x, z, 4.4 + m) && !dentro(x, z, 1.2 + m * .6) && distLinea([x, z], interno, false) > 3 + m && !piazze.some(p => Math.hypot(p.x + p.nx * 6 - x, p.z + p.nz * 6 - z) < 13 + m * .4) && Math.hypot(x - PIEDE[0], z - PIEDE[1] - 6) > 15 + m * .5 && Math.hypot(x - CORTE_EST[0], z) > 10 + m * .5 && Math.hypot(x - CROCE[0], z - CROCE[1]) > 7 + m * .5,
+    costruibile: (x, z, m = 0) => !SGOMBRI.some(([a, b, d, e]) => x > a - m && x < b + m && z > d - m && z < e + m) && nel(x, z, 4.4 + m) && !dentro(x, z, 1.2 + m * .6) && distLinea([x, z], interno, false) > 3 + m && !piazze.some(p => Math.hypot(p.x + p.nx * 6 - x, p.z + p.nz * 6 - z) < 13 + m * .4) && Math.hypot(x - PIEDE[0], z - PIEDE[1] - 6) > 15 + m * .5 && Math.hypot(x - CORTE_EST[0], z) > 10 + m * .5 && Math.hypot(x - CROCE[0], z - CROCE[1]) > 7 + m * .5,
     fuori: (x, z) => !inPoligono([x, z], mura) && distLinea([x, z], mura, true) > 8 && (!can.length || distLinea([x, z], can, false) > 4.6) };
 }

@@ -1,4 +1,4 @@
-# Stato al 31 dicembre 2026
+# Stato al 1 gennaio 2027
 
 Sito: https://lomme89.github.io/tempio-gerusalemme/ (si aggiorna a ogni push su `main`).
 
@@ -7,7 +7,10 @@ Sito: https://lomme89.github.io/tempio-gerusalemme/ (si aggiorna a ogni push su 
 - `uomo_a` con capelli e barba di Tuftwork, 7,5 ms con 10 persone vicine (`scripts/costo-folla.mjs`).
 - Pannello: pianta a tutta larghezza, numeri uguali su pianta ed elenco.
 
+- Palazzi reali rifatti (`src/reggia.js`): sale, cortili, arredi, recinti con porte, vie d'accesso. Luce degli interni in `src/interni.js`: le stanze sono scatole scritte in `src/reggia-pianta.js`, da aggiornare se si spostano i muri.
+
 ## Da fare
+0. Palazzi: misurare i fotogrammi al secondo su una scheda grafica vera (provati solo con disegno via software) e rifare gli impostori se serve.
 1. Capelli e barba di Tuftwork per gli altri uomini, più lunga per anziano e sacerdoti.
 2. Attaccatura sulla fronte di `uomo_a`: ancora un po' netta.
 3. Stoffa strappata sulla spalla di `donna_a`, vicino alla giara; ombre a blocchi da vicinissimo.

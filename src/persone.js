@@ -1,5 +1,6 @@
 // Persone: sacerdoti nel cortile interno, gente comune nel grande cortile e per le vie.
 // Dodici figure (tools/blender/persone.py), ognuna in due versioni: da vicino volto variabile, SSS e ciocche; da lontano ridotta.
+import { CORTE } from './reggia-pianta.js';
 import * as THREE from 'three';
 import { carica } from './modelli.js';
 import { Schiera, prepara, rifai } from './schiera.js';
@@ -114,6 +115,7 @@ function sguardo(geo) {
 function elenco(vie, piazze) {
   const l = [], gente = (t, x, z, r) => { const y = x > G.x0 && x < G.x1 && z > G.z0 && z < G.z1 ? YG + .1 : quota(x, z) + .14, s = /bamb/.test(t) ? .86 + rnd() * .2 : .95 + rnd() * .09; l.push({ t, x, y, z, r, s, tun: new THREE.Color(rnd() < .55 ? scegli(LINO) : scegli(LANA)), man: new THREE.Color(scegli(LANA)), riga: rnd() < .45 ? [...new THREE.Color(scegli(RIGHE)).toArray(), 5 + rnd() * 9] : [0, 0, 0, 0], rigaT: rnd() < .15 ? [...new THREE.Color(scegli(RIGHE)).toArray(), 6 + rnd() * 6] : [0, 0, 0, 0], v: Array.from({ length: 5 }, () => rnd() * 1.5 - .6), k: .82 + rnd() * .3 }); };
   const sac = [[62, 20, 2], [64, 22, -1], [76, -22, .5], [20, 56, 3], [118, 12, -1.6], [119, 15, -1.9], [140, -30, 1], [143, -28, -2], [150, 40, 2.4], [70, -48, .8], [96.6, 34, Math.PI], [80, 30, 1.2], [58, 44, 2.2], [40, 38, 0], [112, 30, -2.4], [96, 58, Math.PI], [132, 0, -Math.PI / 2], [96, 12, Math.PI], [120, -8, -1.7]];
+  for (const [t, x, z, r, y] of CORTE) { gente(t, x, z, r); if (y !== undefined) l.at(-1).y = y; } // guardie e servitori dei palazzi
   sac.forEach(([x, z, r], i) => { gente(i % 3 ? 'sacerdote_1' : 'sacerdote_2', x * C, z * C, r); const p = l.at(-1); p.y = (x > 129 && x < 135 && Math.abs(z) < 3 ? 3 : suoloTempio(x, z)) * C; p.tun.set(0xe9e3d6); p.riga = p.rigaT = [0, 0, 0, 0]; });
   const corte = ['uomo_a', 'uomo_c', 'anziano', 'donna_c', 'uomo_a', 'uomo_c', 'donna_b', 'bambino', 'bambina'], strada = ['uomo_b', 'donna_a', 'donna_b', 'uomo_a', 'uomo_c', 'donna_c', 'donna_a', 'anziano', 'bambino', 'bambina', 'seduto'];
   for (let i = 0; i < 19; i++) { const x = i % 3 ? -30 + rnd() * 165 : 45 + rnd() * 18, z = 54 + rnd() * 72, n = 1 + Math.floor(rnd() * 5), d = Math.floor(rnd() * corte.length); for (let j = 0; j < n; j++) { const a = j / n * 6.28 + rnd(), r = n > 1 ? .75 + n * .12 : 0; gente(corte[(d + j) % corte.length], x + Math.cos(a) * r, z + Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a)) + (rnd() - .5) * .5); } }

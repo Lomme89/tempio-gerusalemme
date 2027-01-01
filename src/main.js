@@ -8,6 +8,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { Resa, FERMI } from './resa.js';
 import { Colore } from './colore.js';
 import { CENTRI, creaFiamme, riflettiSala } from './sala.js';
+import './interni.js';
+import { dentroReggia, suoloReggia } from './reggia.js';
 import { creaSonde } from './sonde.js';
 import { creaSuolo } from './suolo.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -213,17 +215,17 @@ function racconta(r, i) {
 function suolo(x, z) {
   const s = suoloTempio(x / C, z / C); if (s !== null) return s * C;
   if (x > GC.x0 - .05 && x < GC.x1 + .05 && z > GC.z0 - .05 && z < GC.z1 + 2) return YG + .1; // spigoli compresi, se no il lastricato si taglia da sé in un muro
-  const g = suScala(x, z); if (g !== null) return g;
+  const g = suScala(x, z); if (g !== null) return g; const r = suoloReggia(x, z); if (r !== null) return r;
   return quota(x, z);
 }
 let cammina = false, muri = null;
-const terra = (x, z) => { const b = suolo(x, z); if (suoloTempio(x / C, z / C) !== null || (x > GC.x0 - 3 && x < GC.x1 + 3 && z > GC.z0 - 3 && z < GC.z1 + 40)) return b; return quote(x, z, b + 1.1) ?? b; };
+const terra = (x, z) => { const b = suolo(x, z); if (suoloTempio(x / C, z / C) !== null || (x > GC.x0 - 3 && x < GC.x1 + 3 && z > GC.z0 - 3 && z < GC.z1 + 3)) return b; return quote(x, z, b + 1.1) ?? b; };
 function preparaMuri() { const fissi = creaMuri(citta.gruppo, terra, { salta: o => o === citta.case || o === citta.piante, tronchi: citta.piante.userData.tronchi }), case_ = creaMuri(citta.case, terra); muri = { n: fissi.n + case_.n, vicini(x, z, f) { fissi.vicini(x, z, f); if (citta.case.visible) case_.vicini(x, z, f); } }; }
 const camminata = new Camminata(camera, renderer.domElement, { suolo: terra, blocchi: ostacoli.map(r => r.map(v => v * C)), muri: () => muri, gente: () => persone.userData.elenco, cose: () => arredi.visible ? arredi.userData.ingombri() : [] }, () => { const d = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), p = camera.position.clone(); orbita.target.copy(p).addScaledVector(d, 6); vola(p.clone().addScaledVector(d, -26).setY(p.y + 17), p.clone().addScaledVector(d, 6)); });
 /** Si parte dal luogo scelto, se ce n'è uno; altrimenti dalla porta est del cortile interno, verso il tempio. */
 function entraPiedi() {
   muri ?? preparaMuri(); const l = scelto; chiudi(); spaccato(false); volo = null; cammina = true; orbita.enabled = false; document.body.classList.add('piedi'); $('#piedi').setAttribute('aria-pressed', true); dispatchEvent(new Event('resize'));
-  if (l && !l.dentro) { const [x, z] = camminata.posto(l.pos.x + Math.sign(l.occhio[0]) * 9, l.pos.z + Math.sign(l.occhio[2]) * 9); camminata.entra(x, z, Math.atan2(x - l.pos.x, z - l.pos.z)); } else camminata.entra(150 * C, 16 * C, 1.72);
+  if (l && !l.dentro) { const [x, z] = camminata.posto(...(l.piedi ?? [l.pos.x + Math.sign(l.occhio[0]) * 9, l.pos.z + Math.sign(l.occhio[2]) * 9])); camminata.entra(x, z, Math.atan2(x - l.pos.x, z - l.pos.z)); } else camminata.entra(150 * C, 16 * C, 1.72);
 }
 function esciPiedi() { cammina = false; camminata.lascia(); orbita.enabled = true; camera.fov = 42; document.body.classList.remove('piedi'); $('#piedi').setAttribute('aria-pressed', false); dispatchEvent(new Event('resize')); }
 $('#piedi').onclick = entraPiedi;
@@ -240,13 +242,13 @@ function fotogramma(dt = .016, t = 0) {
   const dist = cammina ? 60 : camera.position.distanceTo(orbita.target); camera.near = cammina ? .12 : THREE.MathUtils.clamp(dist * .012, .08, 6); camera.updateProjectionMatrix();
   aggiornaOmbra(cammina ? camera.position : orbita.target, dist);
   // Esposizione: l'occhio si adatta passando dal cortile alla penombra del Santo
-  const p = camera.position, dentro = Math.abs(p.x) < 15.5 && Math.abs(p.z) < 5 && p.y > 2 && p.y < 17 && $('#spaccato').getAttribute('aria-pressed') !== 'true', voluta = espGiorno * (dentro ? 1.05 : 1);
+  const p = camera.position, dentro = Math.abs(p.x) < 15.5 && Math.abs(p.z) < 5 && p.y > 2 && p.y < 17 && $('#spaccato').getAttribute('aria-pressed') !== 'true', voluta = espGiorno * (dentro ? 1.05 : dentroReggia(p) ? 1.75 : 1);
   if (Math.abs(voluta - esposizione) > .002) esposizione += (voluta - esposizione) * Math.min(1, dt * 1.8); renderer.toneMappingExposure = esposizione;
   sala += (+dentro - sala) * Math.min(1, dt * 2.5); colore?.ora(esposizione, ...luceOra, sala); fiammelle?.tremola(t);
   camera.updateMatrixWorld(); camera.matrixWorld.toArray(posa); posa[16] = camera.fov; posa[17] = camera.near;
   if (posa.some((v, i) => Math.abs(v - posaPrima[i]) > (i > 11 && i < 15 ? 4e-4 : 2e-5))) { ferma = 0; for (let i = 0; i < 18; i++) posaPrima[i] = posa[i]; }
   arredi.visible = citta.case.visible; arredi.userData.aggiorna(camera.position); const gente = persone.userData.aggiorna(camera.position), erba = suoloVivo.aggiorna(camera, !volo && ferma === 0 && !cammina), schiere = aggiornaSchiere(camera, sole, dirSole); suoloVivo.componi(camera, schiere > 0);
-  if (erba || gente || schiere > 1) { ferma = 0; renderer.shadowMap.needsUpdate = true; }
+  const stanze = citta.reggia.aggiorna(camera.position); if (erba || gente || stanze || schiere > 1) { ferma = 0; renderer.shadowMap.needsUpdate = true; }
   if (sonde.lavora(ferma > 3 ? 9 : 0)) ferma = Math.min(ferma, 6);
   resa.n = Math.min(resa.n, ferma); ferma++; persone.userData.seme.value = resa.n;
   if (resa.n && resa.n < FERMI) { const [, , r, a] = resa.tremolio(); lato1.set(-dirSole.z, 0, dirSole.x).normalize(); lato2.crossVectors(dirSole, lato1); sole.position.copy(soleBase).addScaledVector(lato1, Math.cos(a) * r * 1300).addScaledVector(lato2, Math.sin(a) * r * 1300); renderer.shadowMap.needsUpdate = true; }
@@ -258,7 +260,7 @@ addEventListener('resize', () => { camera.aspect = LW() / LH(); camera.updatePro
 camera.position.set(150, 60, 110); orbita.target.set(14, 5, 3); VISTE.tempio();
 if (parametri.has('luogo')) { const l = LUOGHI.find(l => l.id === parametri.get('luogo')); if (l) apri(l); }
 fotogramma(); apriFlusso(); $('#carico').classList.add('via'); setTimeout(() => $('#carico').remove(), 900);
-window.app = { acque, schiere, rifai, flusso: statoFlusso, arredi, persone, minuti, resa, sonde, suolo, camminata, muri: () => muri, esciPiedi, THREE, composer, sole, scena, camera, orbita, renderer, VISTE, apri, racconta, RACCONTI, LUOGHI, impostaOra, spaccato, entraPiedi, tempio, citta, fotogramma, fineVolo() { if (volo) volo.t = .999; }, pronta() { esposizione = espGiorno; if (colore) colore.pronto = false; sala = +(Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17); }, colore, fiammelle };
+window.app = { acque, schiere, rifai, flusso: statoFlusso, arredi, persone, minuti, resa, sonde, suolo, camminata, muri: () => muri, esciPiedi, THREE, composer, sole, scena, camera, orbita, renderer, VISTE, apri, racconta, RACCONTI, LUOGHI, impostaOra, spaccato, entraPiedi, tempio, citta, fotogramma, fineVolo() { if (volo) volo.t = .999; }, pronta() { esposizione = espGiorno * (dentroReggia(camera.position) ? 1.75 : 1); if (colore) colore.pronto = false; sala = +(Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17); }, colore, fiammelle };
 // A immagine finita si muove solo il fumo: 30 disegni al secondo bastano e la scheda riposa. Ogni gesto risveglia subito.
 let sveglia = 0, disegnato = 0; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove', 'resize']) addEventListener(e, () => (sveglia = performance.now()), { passive: true, capture: true });
 renderer.setAnimationLoop(ms => { if (resa.n >= FERMI && !volo && !cammina && performance.now() - sveglia > 250 && ms - disegnato < 31) return; disegnato = ms; orologio.update(ms); fotogramma(THREE.MathUtils.clamp(orologio.getDelta(), 0, .05), ms / 1000); });

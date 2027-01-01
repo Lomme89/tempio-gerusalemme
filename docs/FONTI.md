@@ -95,3 +95,36 @@ Tutto illustrativo: oggetti di case, cortili e tetti; mercato e anziani alle por
 ## Ghihon, canale e piscina
 - Il canale lungo il Chidron (Età del Bronzo Medio) era scavato nella roccia, coperto in parte da lastroni e con uscite verso i campi: https://en.wikipedia.org/wiki/Gihon_Spring , https://en.wikipedia.org/wiki/Siloam_tunnel . Qui è mostrato in gran parte scoperto, per farlo vedere.
 - La polla è spostata di 8-10 m a valle rispetto alla cartina, per staccarla dal sentiero della Porta delle Acque. Grotta, massi e sponde sono illustrativi.
+
+## Palazzi reali
+Modulo `src/reggia.js`, pianta in `src/reggia-pianta.js`, arredi in `tools/blender/reggia.py`. La posizione degli edifici viene dalla cartina WOL.
+
+### Che cosa dice il testo
+| Cosa | Dato | Fonte |
+|---|---|---|
+| Casa della Foresta | 100 × 50 × 30 cubiti, quattro file di colonne di cedro, travi e rivestimento di cedro sopra 45 (15 per fila), tre ordini di finestre una di fronte all'altra, porte a riquadri | 1Re 7:2-5; WOL 1200002096 |
+| Portico delle Colonne | 50 × 30 cubiti, davanti un portico con colonne e tettoia | 1Re 7:6 |
+| Portico del Trono, o del Giudizio | rivestito di cedro dal pavimento alle travi | 1Re 7:7 |
+| Casa del re e casa della figlia del faraone | nell'altro cortile; fattura simile al Portico del Trono | 1Re 7:8 |
+| Muratura | pietre di 8 e 10 cubiti nelle fondamenta, pietre segate dentro e fuori; cortile con tre file di pietre e una di travi di cedro | 1Re 7:9-12; WOL 1200003363 |
+| Scudi | 200 grandi e 300 piccoli, d'oro, nella Casa della Foresta; con loro i vasi d'oro puro. Il modulo li conta e si ferma se non tornano | 1Re 10:16, 17, 21 |
+| Trono | avorio rivestito d'oro, sei gradini, baldacchino rotondo dietro, braccioli con due leoni accanto, dodici leoni sui gradini, sgabello d'oro | 1Re 10:18-20; 2Cr 9:17-19 |
+| Tavola del re | cibi, posti dei servitori, coppieri, coppe d'oro | 1Re 10:5, 21 |
+| Strumenti a corda | cetre | 1Re 10:12 |
+| Guardie | alla porta della casa del re | 1Re 14:27, 28 |
+| Casa di Davide | di cedro, fatta dagli artigiani di Hiram | 2Sa 5:11; 7:2 |
+
+### Riscontri archeologici (fuori dal testo biblico)
+- Capitelli a volute: esemplare della Città di Davide, circa 1,27 × 0,63 × 0,42 m, misure usate per il modello. La sua data è discussa: di solito è posto fra il IX e il VII secolo a.E.V. (https://armstronginstitute.org/258-proto-aeolic-capital-points-to-king-davids-palace)
+- Testate di travi a gruppi di tre e porte a riquadri rientranti: modellino in pietra di Khirbet Qeiyafa, circa 1020-980 a.E.V. Garfinkel e Mumcuoglu vi leggono i 45 elementi di 1Re 7:3 come 15 gruppi di tre. Nella scena i gruppi di tre ornano tutte le cornici; sono un motivo, non quel conteggio. (https://armstronginstitute.org/1007-triglyphs-another-new-style-of-monumental-architecture)
+- Parapetti di finestra a colonnine: Ramat Rahel e Armon HaNatziv, VIII-VII secolo a.E.V., quindi più tardi. (https://armstronginstitute.org/1006-ashlars-and-capitals-a-new-style-of-monumental-architecture)
+- Portico a colonne fra due ante e basi a foglie: palazzi levantini di tipo *bit-hilani*, per esempio Tell Tayinat. (Wikipedia, "Bit-hilani", "Tell Tayinat")
+- Avori intagliati sui mobili: avori levantini e fenici ritrovati a Nimrud, IX-VIII secolo a.E.V. (Wikipedia, "Nimrud ivories")
+
+### Ipotesi
+- Cortile scoperto al centro della Casa della Foresta: è una delle ricostruzioni che WOL riporta. Le 45 sono intese come stanze, 15 per ordine; il testo può riferirsi alle travi o alle colonne. Le quattro file seguono l'ebraico (la Settanta ne ha tre); quindici colonne per fila sono un'ipotesi.
+- Dimensioni e facciata della sala del trono, disposizione delle stanze nelle case del re, di Davide e della figlia del faraone, piani superiori, merli, torri alle porte dei recinti, giardini, vasca.
+- Dove fossero appesi gli scudi e disposti i vasi. L'armeria con le lance si ispira a Isa 22:8, più tardo.
+- Letto, sedie, tavole, cofani, lucerne, drappi, tappeti e disegno dei leoni: illustrativi, ispirati agli avori e ai bronzi levantini. Il pannello dietro il trono non è descritto.
+- I due pianerottoli della scalinata e le quattro vie che portano ai palazzi: servono a collegare edifici che la cartina lascia senza accesso.
+- Le stanze sopra la Casa della Foresta e i corpi di servizio si vedono solo da fuori.

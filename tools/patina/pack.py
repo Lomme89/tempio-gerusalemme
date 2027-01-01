@@ -10,7 +10,7 @@ def sfoca(a, r):  # media su finestra, con i bordi che si ripetono
         a = (c.take(range(2 * r + 1, 2 * r + 1 + n), asse) - c.take(range(n), asse)) / (2 * r + 1)
     return a
 QUI = pathlib.Path(__file__).parent; OUT = QUI.parent.parent / "asset" / "texture"; OUT.mkdir(parents=True, exist_ok=True)
-LATO = {**{k: 1024 for k in ("coccio", "vimini", "tela", "ramo", "argilla", "basalto", "paglia", "pane", "manto")}, "rame": 1024, "oro": 1024, "cedro": 1024, "casa": 1024}
+LATO = {**{k: 1024 for k in ("coccio", "vimini", "tela", "ramo", "argilla", "basalto", "paglia", "pane", "manto", "avorio", "cedro_riquadri", "tappeto")}, "rame": 1024, "oro": 1024, "cedro": 1024, "casa": 1024}
 for nome in sys.argv[1:] or [p.stem for p in sorted(QUI.glob("*.pat"))]:
     with tempfile.TemporaryDirectory() as t:
         subprocess.run(["patina", "export", str(QUI / f"{nome}.pat"), "--profile", "png", "--size", str(LATO.get(nome, 2048)), "-o", t], check=True, stdout=subprocess.DEVNULL)
