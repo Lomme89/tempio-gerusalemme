@@ -31,24 +31,24 @@ def unisci(nome, l):
 
 # ---------- figure: `posa` orienta busto, testa e gambe; braccia e mani le decide `gesto` ----------
 FIG = {
- 'uomo_a': dict(s='m', barba=.020, tunica=.30, manto='spalle', cinta=1, posa={'testa': (.06, -.10, 1), 'cosciaL': (.10, -.04, -1), 'cosciaR': (-.12, .02, -1)}),
+ 'uomo_a': dict(s='m', barba=.020, tunica=.30, manto='meil', cinta=1, posa={'testa': (.06, -.10, 1), 'cosciaL': (.10, -.04, -1), 'cosciaR': (-.12, .02, -1)}),
  'uomo_b': dict(s='m', barba=.010, tunica=.47, cinta=1, sacco=1, posa={'cosciaL': (.10, -.34, -1), 'stincoL': (.05, .02, -1), 'cosciaR': (-.08, .30, -1), 'stincoR': (-.05, .48, -1), 'piedeR': (-.1, -.7, -.75), 'petto': (.03, -.10, 1), 'testa': (.10, -.10, 1)}),
- 'uomo_c': dict(s='m', barba=.034, tunica=.22, manto='capo', cinta=1, posa={'testa': (-.04, -.16, 1), 'cosciaL': (.09, .0, -1), 'cosciaR': (-.12, -.06, -1)}),
- 'anziano': dict(s='m', barba=.055, tunica=.20, manto='spalle', cinta=1, posa={'petto': (0, -.26, 1), 'collo': (0, -.62, 1), 'testa': (0, -.22, 1), 'cosciaL': (.08, -.10, -1), 'cosciaR': (-.10, .08, -1)}),
- 'donna_a': dict(s='f', tunica=.09, corta='L', manto='velo_corto', cinta=1, posa={'testa': (-.10, -.04, 1), 'cosciaL': (.08, -.20, -1), 'cosciaR': (-.08, .18, -1), 'stincoR': (-.04, .30, -1)}),
- 'donna_b': dict(s='f', tunica=.08, manto='velo', cinta=0, posa={'testa': (.05, -.12, 1)}),
- 'donna_c': dict(s='f', tunica=.07, manto='velo', cinta=1, posa={'petto': (0, -.12, 1), 'testa': (-.07, -.14, 1), 'cosciaL': (.08, -.06, -1), 'cosciaR': (-.09, .04, -1)}),
+ 'uomo_c': dict(s='m', barba=.034, tunica=.22, manto='spalla', manica='gomito', cinta=1, posa={'testa': (-.04, -.16, 1), 'cosciaL': (.09, .0, -1), 'cosciaR': (-.12, -.06, -1)}),
+ 'anziano': dict(s='m', barba=.055, tunica=.20, manto='meil', manica='lunga', cinta=1, posa={'petto': (0, -.26, 1), 'collo': (0, -.62, 1), 'testa': (0, -.22, 1), 'cosciaL': (.08, -.10, -1), 'cosciaR': (-.10, .08, -1)}),
+ 'donna_a': dict(s='f', manica='gomito', tunica=.09, corta='L', manto='velo_corto', cinta=1, posa={'testa': (-.10, -.04, 1), 'cosciaL': (.08, -.20, -1), 'cosciaR': (-.08, .18, -1), 'stincoR': (-.04, .30, -1)}),
+ 'donna_b': dict(s='f', manica='gomito', tunica=.08, manto='velo', cinta=0, posa={'testa': (.05, -.12, 1)}),
+ 'donna_c': dict(s='f', manica='gomito', tunica=.07, manto='velo', cinta=1, posa={'petto': (0, -.12, 1), 'testa': (-.07, -.14, 1), 'cosciaL': (.08, -.06, -1), 'cosciaR': (-.09, .04, -1)}),
  'bambino': dict(s='m', tunica=.42, cinta=1, posa={'cosciaL': (.08, .30, -1), 'stincoL': (.04, .55, -1), 'piedeL': (.1, -.6, -.8), 'cosciaR': (-.08, -.36, -1), 'stincoR': (-.05, -.02, -1), 'petto': (0, -.10, 1)}),
- 'bambina': dict(s='f', tunica=.20, cinta=1, posa={'testa': (.06, -.14, 1), 'cosciaL': (.08, -.04, -1), 'cosciaR': (-.08, .06, -1)}),
+ 'bambina': dict(s='f', tunica=.20, cinta=1, manica='mezza', posa={'testa': (.06, -.14, 1), 'cosciaL': (.08, -.04, -1), 'cosciaR': (-.08, .06, -1)}),
  'seduto': dict(s='m', barba=.028, tunica=.36, cinta=1, seduto=.46, posa={'cosciaL': (.30, -1, -.06), 'stincoL': (.06, -.08, -1), 'piedeL': (.25, -1, -.45), 'cosciaR': (-.30, -1, -.06), 'stincoR': (-.04, .10, -1), 'piedeR': (-.25, -1, -.45), 'petto': (0, -.16, 1), 'testa': (.05, -.06, 1)}),
- 'sacerdote_1': dict(s='m', barba=.026, tunica=.13, turbante=1, fascia=1, scalzo=1, posa={'cosciaL': (.08, -.14, -1), 'cosciaR': (-.08, .12, -1), 'testa': (0, -.14, 1)}),
- 'sacerdote_2': dict(s='m', barba=.038, tunica=.13, turbante=1, fascia=1, scalzo=1, posa={'testa': (.03, -.08, 1), 'cosciaL': (.10, -.02, -1), 'cosciaR': (-.12, .03, -1)}),
+ 'sacerdote_1': dict(s='m', barba=.026, tunica=.13, turbante=1, fascia=1, manica='lunga', scalzo=1, posa={'cosciaL': (.08, -.14, -1), 'cosciaR': (-.08, .12, -1), 'testa': (0, -.14, 1)}),
+ 'sacerdote_2': dict(s='m', barba=.038, tunica=.13, turbante=1, fascia=1, manica='lunga', scalzo=1, posa={'testa': (.03, -.08, 1), 'cosciaL': (.10, -.02, -1), 'cosciaR': (-.12, .03, -1)}),
  # mestieri: corpo e volto di un'altra figura (`volto`), messi dove c'è l'oggetto che usano (src/persone.js)
- 'macinatrice': dict(volto='donna_b', s='f', tunica=.10, manto='velo_corto', cinta=1, terra=1, posa={'petto': (0, -1.55, 1), 'collo': (0, -1.25, 1), 'testa': (0, -.95, 1), 'cosciaL': (.16, -.72, -1), 'stincoL': (.05, 1, -.04), 'piedeL': (.05, 1, -.30), 'cosciaR': (-.16, -.72, -1), 'stincoR': (-.05, 1, -.04), 'piedeR': (-.05, 1, -.30)}),
- 'tessitrice': dict(volto='donna_a', s='f', tunica=.09, manto='velo', cinta=1, posa={'testa': (.03, -.14, 1), 'cosciaL': (.08, -.05, -1), 'cosciaR': (-.10, .05, -1)}),
+ 'macinatrice': dict(volto='donna_b', s='f', manica='gomito', tunica=.10, manto='velo_corto', cinta=1, terra=1, posa={'petto': (0, -1.55, 1), 'collo': (0, -1.25, 1), 'testa': (0, -.95, 1), 'cosciaL': (.16, -.72, -1), 'stincoL': (.05, 1, -.04), 'piedeL': (.05, 1, -.30), 'cosciaR': (-.16, -.72, -1), 'stincoR': (-.05, 1, -.04), 'piedeR': (-.05, 1, -.30)}),
+ 'tessitrice': dict(volto='donna_a', s='f', manica='gomito', tunica=.09, manto='velo', cinta=1, posa={'testa': (.03, -.14, 1), 'cosciaL': (.08, -.05, -1), 'cosciaR': (-.10, .05, -1)}),
  'vasaio': dict(volto='seduto', s='m', barba=.028, tunica=.40, cinta=1, seduto=.46, posa={'cosciaL': (.62, -1, -.06), 'stincoL': (.10, -.10, -1), 'piedeL': (.30, -1, -.45), 'cosciaR': (-.62, -1, -.06), 'stincoR': (-.10, -.10, -1), 'piedeR': (-.30, -1, -.45), 'petto': (0, -.34, 1), 'collo': (0, -.55, 1), 'testa': (0, -.38, 1)}),
- 'mercante': dict(volto='anziano', s='m', barba=.040, tunica=.30, cinta=1, seduto=.46, posa={'cosciaL': (.30, -1, -.06), 'stincoL': (.06, -.02, -1), 'piedeL': (.25, -1, -.45), 'cosciaR': (-.26, -1, -.06), 'stincoR': (-.04, .08, -1), 'piedeR': (-.25, -1, -.45), 'petto': (0, -.12, 1), 'testa': (-.08, -.14, 1)}),
- 'pastore': dict(volto='uomo_b', s='m', barba=.014, tunica=.40, manto='capo', cinta=1, posa={'petto': (0, -.14, 1), 'testa': (.08, -.08, 1), 'cosciaL': (.10, -.10, -1), 'cosciaR': (-.14, .06, -1)}),
+ 'mercante': dict(volto='anziano', s='m', barba=.040, tunica=.30, cinta=1, manica='gomito', seduto=.46, posa={'cosciaL': (.30, -1, -.06), 'stincoL': (.06, -.02, -1), 'piedeL': (.25, -1, -.45), 'cosciaR': (-.26, -1, -.06), 'stincoR': (-.04, .08, -1), 'piedeR': (-.25, -1, -.45), 'petto': (0, -.12, 1), 'testa': (-.08, -.14, 1)}),
+ 'pastore': dict(volto='uomo_b', s='m', barba=.014, tunica=.40, manto='spalla', cinta=1, posa={'petto': (0, -.14, 1), 'testa': (.08, -.08, 1), 'cosciaL': (.10, -.10, -1), 'cosciaR': (-.14, .06, -1)}),
  'guardia': dict(volto='uomo_c', s='m', barba=.026, tunica=.46, cinta=1, posa={'testa': (.03, -.06, 1), 'cosciaL': (.12, -.03, -1), 'cosciaR': (-.13, .02, -1)}),
 }
 def fianco(l, avanti=0., presa='riposo', largo=0.): # braccio sciolto lungo il corpo: gomito appena piegato, palmo verso la coscia e un po' indietro
@@ -124,11 +124,11 @@ def gesto(nome, sk):
 CHIAVI = dict(naso={'nose/nose-scale-vert': .5, 'nose/nose-hump': .5}, largo={'head/head-round': .8, 'nose/nose-width3': .5}, mascella={'chin/chin-width': .7, 'head/head-square': .5}, zigomi={'cheek/cheek-bones': .7, 'cheek/cheek-volume': -.5}, labbra={'mouth/mouth-lowerlip-volume': .6, 'mouth/mouth-upperlip-volume': .5, 'nose/nose-point-down': .4})
 
 def collisore(o, sp=.004, attrito=8): o.modifiers.new('C', 'COLLISION'); c = o.collision; c.thickness_outer = sp; c.thickness_inner = .03; c.cloth_friction = attrito
-def stoffa(o, fine, massa=.35, pieghe=.6, pin=None, stringi=None, forza=.3, interna=False):
-    m = o.modifiers.new('S', 'CLOTH'); q = m.settings; q.quality = 7; q.mass = massa; q.tension_stiffness = 18; q.compression_stiffness = 12; q.shear_stiffness = 6; q.bending_stiffness = pieghe; q.tension_damping = 8; q.compression_damping = 8; q.air_damping = 1.5
+def stoffa(o, fine, massa=.35, pieghe=.6, pin=None, stringi=None, forza=.3, interna=False, taglio=6, attrito=12):
+    m = o.modifiers.new('S', 'CLOTH'); q = m.settings; q.quality = 7; q.mass = massa; q.tension_stiffness = 18; q.compression_stiffness = 12; q.shear_stiffness = taglio; q.bending_stiffness = pieghe; q.tension_damping = 8; q.compression_damping = 8; q.air_damping = 1.5
     if pin: q.vertex_group_mass = pin
     if stringi: q.vertex_group_shrink = stringi; q.shrink_min = 0; q.shrink_max = forza
-    c = m.collision_settings; c.collision_quality = 3; c.distance_min = .005; c.friction = 12; c.use_self_collision = interna; c.self_distance_min = .004; m.point_cache.frame_start = 1; m.point_cache.frame_end = fine
+    c = m.collision_settings; c.collision_quality = 3; c.distance_min = .005; c.friction = attrito; c.use_self_collision = interna; c.self_distance_min = .004; m.point_cache.frame_start = 1; m.point_cache.frame_end = fine
     sc.frame_start = 1; sc.frame_end = fine
     for f in range(1, fine + 1): sc.frame_set(f)
     dg = bpy.context.evaluated_depsgraph_get(); e = o.evaluated_get(dg); v = np.empty(len(e.data.vertices) * 3); e.data.vertices.foreach_get('co', v); o.modifiers.clear(); metti(o, v.reshape(-1, 3))
@@ -143,37 +143,42 @@ def rifinisci(o, lisci=2, sud=0):
     m = o.modifiers.new('l', 'SMOOTH'); m.factor = .4; m.iterations = lisci
     if sud: m = o.modifiers.new('s', 'SUBSURF'); m.levels = sud
     applica(o)
-def tunica(sk, fig, corpo_r, W):
-    k = fig['k']; s = fig['s']; f = 1; r = 1; c = sk.c; Z_ = [0, c['ancaL'][2], c['petto'][2] + .02 * k, c['spallaL'][2], c['collo'][2], c['cima'][2]]; zm = lambda z: float(np.interp(z, [0, .90, 1.12, 1.345, 1.40, 1.68], Z_)); torso = corpo_r[W[:, [i for i, q in enumerate(OSSA) if q[0][:-1] in ('braccio', 'avambraccio', 'mano', 'dita', 'punte')]].sum(1) < .25]; orlo = fig['tunica'] * k / (1 if k > .8 else 1); largo = .30 if fig.get('seduto') else .27
+MANICHE = dict(mezza=.80, lunga=1.62, gomito=1.18, senza=.20) # dove finisce la manica: 0-1 sul braccio, 1-2 sull'avambraccio (mezze maniche o lunghe: 1200001224)
+def tunica(sk, fig, corpo_r, W, sopra=False):
+    """sopra=True: il manto senza maniche aperto davanti (mé'il: 1Sa 2:19; 15:27; 18:4; 24:4), più largo, da mettere sulla tunica."""
+    k = fig['k']; s = fig['s']; f = 1; r = 1; c = sk.c; Z_ = [0, c['ancaL'][2], c['petto'][2] + .02 * k, c['spallaL'][2], c['collo'][2], c['cima'][2]]; zm = lambda z: float(np.interp(z, [0, .90, 1.12, 1.345, 1.40, 1.68], Z_)); torso = corpo_r[W[:, [i for i, q in enumerate(OSSA) if q[0][:-1] in ('braccio', 'avambraccio', 'mano', 'dita', 'punte')]].sum(1) < .25]; orlo = (fig['tunica'] + (.13 if sopra else 0)) * k; largo = .30 if fig.get('seduto') else .27; piu = .032 * k if sopra else 0
     prof = [(orlo / k / f, .0, largo + .02, largo - .02), (.75, -.01, .245, .225), (.95, -.012, .222, .195), (1.08, -.012, .205, .182), (1.22, -.012, .208, .178), (1.31, .0, .205, .145), (1.375, .005, .135, .11), (1.425, .005, .082, .085), (1.45, .005, .08, .083)]
     nuovo = [] # ogni anello contiene il corpo con un po' d'agio
     for i, (z, cy, rx, ry) in enumerate(prof):
         z = z * k if i == 0 else zm(z); rx, ry, cy = rx * k, ry * k, cy * k; q = torso[abs(torso[:, 2] - z) < .03 * k]
         if len(q) and .5 * k < z < zm(1.40): y0, y1 = q[:, 1].min(), q[:, 1].max(); cy = (y0 + y1) / 2; rx = max(rx * .92, abs(q[:, 0]).max() + .022 * k); ry = max(ry * .85, (y1 - y0) / 2 + .025 * k)
         elif z >= zm(1.40): q = q[abs(q[:, 0]) < .09 * k]; cy = (q[:, 1].min() + q[:, 1].max()) / 2; rx, ry = .075 * k, max(ry * .8, (q[:, 1].max() - q[:, 1].min()) / 2 + .012 * k)
-        nuovo.append((z, cy, rx, ry))
+        nuovo.append((z, cy, rx + piu * (z < zm(1.40)), ry + piu * (1.3 if z < zm(1.40) else .5)))
     prof = nuovo; prof[0] = (prof[0][0], prof[1][1], prof[0][2], prof[0][3]); vs, fs, n = [], [], 56
     for i, (z, cy, rx, ry) in enumerate(prof):
         for j in range(n): a = j / n * TAU; w = 1 + (.045 * math.sin(a * 9 + 1) + .025 * math.sin(a * 16)) * max(0, 1 - i / 3); vs.append((rx * w * math.cos(a), cy + ry * w * math.sin(a), z))
         if i: fs += [((i - 1) * n + j, (i - 1) * n + (j + 1) % n, i * n + (j + 1) % n, i * n + j) for j in range(n)]
     fs += [tuple(range(n))[::-1], tuple(range((len(prof) - 1) * n, len(prof) * n))]; o = ogg('tunica', vs, fs); pezzi = [o]; braccia = []
     for l in 'LR':
-        a, b, c = sk.c['spalla' + l], sk.c['gomito' + l], sk.c['polso' + l]; a0 = a + (a - b) * .30 + np.array([0, 0, .012 * k]); fine = a + (b - a) * .40 if l in fig.get('corta', '') else b + (c - b) * (.72 if not fig.get('sacco') else .1); vs, fs = [], []
-        P = [a0, a, a + (fine - a) * .35, a + (fine - a) * .7, fine] if l in fig.get('corta', '') else [a0, a, a + (b - a) * .5, b, fine]; Rr = [.075, .083, .082, .085, .098 if not fig.get('fascia') else .088]
+        a, b, c = sk.c['spalla' + l], sk.c['gomito' + l], sk.c['polso' + l]; a0 = a + (a - b) * .30 + np.array([0, 0, .012 * k]); qm = MANICHE['senza' if sopra else 'mezza' if l in fig.get('corta', '') else fig.get('manica', 'mezza')]; fine = a + (b - a) * qm if qm <= 1 else b + (c - b) * (qm - 1); vs, fs = [], []
+        P = [a0, a, a + (fine - a) * .35, a + (fine - a) * .7, fine] if qm <= 1 else [a0, a, a + (b - a) * .5, b, fine]; Rr = [.085, .098, .104, .108, .112] if sopra else [.070, .073, .070, .071, .076] if qm <= 1 else [.070, .072, .066, .062, .066]
         for i, p in enumerate(P):
             d = V(P[min(i + 1, 4)] - P[max(i - 1, 0)]).normalized(); u = d.orthogonal().normalized(); w = d.cross(u)
             for j in range(28): q = V(p) + (u * math.cos(j / 28 * TAU) + w * math.sin(j / 28 * TAU)) * Rr[i] * k; vs.append(q)
             if i: fs += [((i - 1) * 28 + j, (i - 1) * 28 + (j + 1) % 28, i * 28 + (j + 1) % 28, i * 28 + j) for j in range(28)]
-        fs += [tuple(range(28))[::-1], tuple(range(112, 140))]; m = ogg('m', vs, fs); pezzi.append(m); braccia.append((fine, (fine - b) / np.linalg.norm(fine - b), a, b))
+        fs += [tuple(range(28))[::-1], tuple(range(112, 140))]; m = ogg('m', vs, fs); pezzi.append(m); braccia.append((fine, n_(a - b) if sopra else n_(b - a) if qm <= 1 else n_(c - b), a, b)) # il manto si taglia all'indietro: giro manica ampio
     o = unisci('tunica', pezzi); solo(o); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
     m = o.modifiers.new('R', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = .0155 * max(k, .75); m2 = o.modifiers.new('L', 'SMOOTH'); m2.factor = .5; m2.iterations = 4; applica(o)
-    bm = bmesh.new(); bm.from_mesh(o.data); via = []; zc = sk.c['collo'][2] + .016 * k
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    for fine, d, *_ in braccia: # bocca della manica: taglio netto, non a dentini
+        g_ = {q for q in bm.faces if np.linalg.norm(np.array(q.calc_center_median()) - fine) < .17 * k}; bmesh.ops.bisect_plane(bm, geom=list(g_) + list({e for q in g_ for e in q.edges}) + list({e for q in g_ for e in q.verts}), plane_co=V(fine - d * .020), plane_no=V(d), dist=1e-4)
+    via = []; zc = sk.c['collo'][2] + .016 * k
     for q in list(bm.faces):
         cq, nn = q.calc_center_median(), q.normal
         if cq.z < (orlo + .02) and nn.z < -.6: via.append(q); continue
+        if sopra and cq.y < prof[4][1] and abs(cq.x) < (.020 + .05 * max(0, min(1, (cq.z - zm(1.18)) / (zm(1.40) - zm(1.18))))) * k: via.append(q); continue # aperto davanti, scollo a punta
         if cq.z > zc and math.hypot(cq.x, cq.y - prof[-1][1]) < .12 * k: via.append(q); continue
-        for fine, d, *_ in braccia:
-            if (np.array(cq) - fine) @ d > -.018 and V(d).dot(nn) > .55 and np.linalg.norm(np.array(cq) - fine) < .13: via.append(q); break
+        if any((w := np.array(cq) - fine) @ d > -.020 and np.linalg.norm(w) < .16 * k and np.linalg.norm(w - n_(b - a) * (w @ n_(b - a))) < (.135 if sopra else .098) * k for fine, d, a, b in braccia): via.append(q) # solo la manica, mai il fianco
     bmesh.ops.delete(bm, geom=via, context='FACES')
     isole = set(bm.verts); viste = set(); gruppi = [] # solo il pezzo più grande
     for v in bm.verts:
@@ -196,9 +201,14 @@ def tunica(sk, fig, corpo_r, W):
             p = lo.vert.co
             if man: d = V(man[1] - man[0]).normalized(); w = p - V(man[0]); u = d.orthogonal().normalized(); t = d.cross(u); ang.append([math.atan2(w.dot(t), w.dot(u)) * .085, w.dot(d)])
             else: ang.append([math.atan2(p.x, -p.y) * .22, p.z])
+        if sopra: # misure del manto steso, per orlo e cordoncino: lungo dalla spalla in giù, largo dalla schiena ai due davanti
+            lat = [math.atan2(lo.vert.co.x, lo.vert.co.y - prof[4][1]) for lo in q.loops]; lat = [x if abs(x - lat[0]) < 3 else x - math.copysign(TAU, x) for x in lat]
+            for lo, x in zip(q.loops, lat): lo[uv].uv = (.12 + max(0, zm(1.42) - lo.vert.co.z), x / math.pi * .52)
+            continue
         per = TAU * (.085 if man else .22); m0 = ang[0][0]
         for lo, (a_, b_) in zip(q.loops, ang): lo[uv].uv = (a_ + round((m0 - a_) / per) * per, b_)
     bm.to_mesh(o.data); bm.free(); liscia_bordi(o, 14); v = cos_(o); vita = zm(1.05)
+    if sopra: o.name = o.data.name = 'mantello'; colora(o, 1.); return o, vita
     # orlo: due fili più scuri
     colora(o, np.where(((v[:, 2] > orlo + .035) & (v[:, 2] < orlo + .055))[:, None], .72, 1.) * np.ones(3)); g_ = o.vertex_groups.new(name='vita')
     dentro = np.abs(v[:, 0]) < .235 * k * r
@@ -206,12 +216,47 @@ def tunica(sk, fig, corpo_r, W):
         if w > 0: g_.add([i], float(w), 'REPLACE')
     return o, vita
 
+def scialle(sk, fig, corpo_v):
+    """La simlàh ripiegata sulla spalla sinistra (1200001224): il braccio destro resta libero. Parte già a fisarmonica, così cade in pieghe vere."""
+    k = fig['k']; a, b = sk.punto('petto', sk.c['collo']), sk.punto('clavicolaL', sk.c['spallaL']); cx = a[0] + (b[0] - a[0]) * .80; cy = a[1] + (b[1] - a[1]) * .7 + .02; L0, L1, larg = .34 * k, 1.12 * k, .74 * k; passo = .0155; nx, ny = int(larg / passo), int((L0 + L1) / passo); vs, fs = [], []; W2 = .095 * k
+    sopra = corpo_v[(abs(corpo_v[:, 0] - cx) < W2) & (abs(corpo_v[:, 1] - cy) < .10 * k) & (corpo_v[:, 2] < b[2] + .09 * k)][:, 2].max() + .034
+    for j in range(ny + 1):
+        y = -L0 + (L0 + L1) * j / ny; ap = 1 + .55 * min(1, abs(y) / (.5 * k))
+        for i in range(nx + 1): s = i / nx * 2 - 1; f = i / nx * TAU * 5.5 + .25 * math.sin(y * 5); vs.append((cx + s * W2 * ap + .006 * math.cos(f * 2), cy + y, sopra + .019 * math.sin(f) + .004 * math.sin(y * 9 + i)))
+    for j in range(ny): fs += [(j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i) for i in range(nx)]
+    o = ogg('mantello', vs, fs); uv = o.data.uv_layers.new(name='UVMap'); colora(o, 1.)
+    for lo in o.data.loops: i, j = lo.vertex_index % (nx + 1), lo.vertex_index // (nx + 1); uv.data[lo.index].uv = (j / ny * (L0 + L1), (i / nx - .5) * larg)
+    gp = o.vertex_groups.new(name='pin'); [gp.add([j * (nx + 1) + i], .9, 'REPLACE') for j in range(ny + 1) for i in range(nx + 1) if abs(-L0 + (L0 + L1) * j / ny) < .03 * k and abs(i / nx - .5) < .18]
+    return o, 'pin', [0, nx, ny * (nx + 1), ny * (nx + 1) + nx]
+def vicini_di(P):
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(P)); [kd.insert(q, i) for i, q in enumerate(P)]; kd.balance(); return kd
+def meil(sk, fig, v0, W, finale): # si taglia sul corpo a riposo, lo si porta in posa con lui, poi cade da fermo appeso alle spalle
+    k = fig['k']; m, _ = tunica(sk, fig, v0, W, True); v = cos_(m); br = W[:, [i for i, q in enumerate(OSSA) if q[0][:-1] in ('avambraccio', 'mano', 'dita', 'punte')]].sum(1) < .2; ix = np.where(br)[0]; kd = vicini_di(v0[ix]); d = np.array([np.mean([finale[ix[a]] - v0[ix[a]] for _, a, _ in kd.find_n(q, 6)], axis=0) for q in v])
+    ed = np.array([e.vertices[:] for e in m.data.edges]); gr = np.maximum(np.bincount(ed.ravel(), minlength=len(v)), 1)[:, None]
+    for _ in range(40): q = np.zeros_like(d); np.add.at(q, ed[:, 0], d[ed[:, 1]]); np.add.at(q, ed[:, 1], d[ed[:, 0]]); d = .5 * d + .5 * q / gr
+    metti(m, v + d); z0 = sk.c['spallaL'][2] - .005 * k; gp = m.vertex_groups.new(name='pin'); [gp.add([i], 1., 'REPLACE') for i, q in enumerate(v) if q[2] > z0 and abs(q[0]) < .15 * k]; return m
+def libera(o, mani, fm, dentro, df, agio=.0035):
+    """La stoffa che entra nelle mani (o nelle dita) arretra verso il corpo quanto basta; le vicine la seguono."""
+    B, C = BVHTree.FromPolygons([V(q) for q in mani], fm), BVHTree.FromPolygons([V(q) for q in dentro], df); v = cos_(o); ed = np.array([e.vertices[:] for e in o.data.edges]); gr = np.maximum(np.bincount(ed.ravel(), minlength=len(v)), 1); fa = [tuple(q.vertices) for q in o.data.polygons]
+    def sta(q): h = B.find_nearest(V(q), .05); return 9. if h[0] is None else (V(q) - h[0]).dot(h[1]) if (V(q) - h[0]).length > 1e-6 else 0.
+    for giro in range(9):
+        col = {a for a, b in BVHTree.FromPolygons([V(q) for q in v], fa).overlap(B)}; tocca = {i for a in col for i in fa[a]} | {i for i, q in enumerate(v) if sta(q) < agio * .5}
+        if not col: break
+        m = np.zeros_like(v); w = np.zeros(len(v))
+        for i in tocca:
+            h = C.find_nearest(V(v[i])); meta = np.array(h[0] - h[1] * .022) if h[0] is not None else v[i]; passo = meta - v[i]; e = next((t for t in np.linspace(.15, 1, 8) if sta(v[i] + passo * t) >= agio), 1.); m[i] = passo * e; w[i] = 1
+        m0, w0 = m.copy(), w.copy()
+        for _ in range(4): q = np.zeros_like(m); np.add.at(q, ed[:, 0], m[ed[:, 1]]); np.add.at(q, ed[:, 1], m[ed[:, 0]]); m = np.where(w0[:, None] > 0, m0, .5 * m + .5 * q / gr[:, None])
+        v = v + m
+    metti(o, v); return len(col)
 def telo(sk, fig, tipo, corpo_v, testa_v):
-    k = fig['k']; passo = .021
+    k = fig['k']; passo = .0165
+    if tipo == 'spalla': return scialle(sk, fig, corpo_v)
     if tipo == 'spalle': W_, Y0, Y1, z = 1.06, -.62, .92, None # fino a metà avambraccio: le mani restano fuori
     elif tipo == 'capo': W_, Y0, Y1, z = 1.30, -.0, 1.25, 1
-    elif tipo == 'velo': W_, Y0, Y1, z = 1.06, -.0, .95, 1
-    else: W_, Y0, Y1, z = .54, -.0, .80, 1
+    elif tipo == 'velo': W_, Y0, Y1, z = .92, -.0, 1.28, 1 # lo scialle lungo, dal capo fin sotto i fianchi
+    else: W_, Y0, Y1, z = .62, -.0, .86, 1
     if z: cima = testa_v[testa_v[:, 2].argmax()]; fr = testa_v[testa_v[:, 2] > cima[2] - .075 * k]; y0 = fr[:, 1].min() - (.012 if tipo != 'velo_corto' else -.022); zz = cima[2] + .012; Y0, Y1 = y0, y0 + Y1 * k; cx = cima[0]
     else: c = sk.punto('petto', sk.c['collo']); cx = c[0]; zz = c[2] + .040 * k; Y0, Y1 = c[1] + Y0 * k, c[1] + Y1 * k
     nx = int(W_ * k / passo / 2) * 2; ny = int((Y1 - Y0) / passo); vs, fs = [], []
@@ -222,7 +267,10 @@ def telo(sk, fig, tipo, corpo_v, testa_v):
             x = ((i + .5) / nx - .5) * W_ * k; y = Y0 + (Y1 - Y0) * (j + .5) / ny - (c[1] if not z else 0)
             if not z and abs(x) < .088 * k and y < .075 * k: continue
             fs.append((j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i))
-    o = ogg('mantello', vs, fs); uv = o.data.uv_layers.new(name='UVMap'); P = np.array(vs)
+    P = np.array(vs)
+    if z and tipo != 'capo': # il velo parte già appoggiato al capo: i lati scendono e vanno indietro, dietro le spalle, così viso e mani restano liberi
+        lat = .088 * k; giu = np.maximum(0, np.abs(P[:, 0] - cx) - lat); Q_ = P.copy(); Q_[:, 0] = cx + np.sign(P[:, 0] - cx) * (np.minimum(np.abs(P[:, 0] - cx), lat) + .10 * giu); Q_[:, 1] += .62 * giu; Q_[:, 2] -= .80 * giu; vs = [tuple(q) for q in Q_]
+    o = ogg('mantello', vs, fs); uv = o.data.uv_layers.new(name='UVMap')
     for lo in o.data.loops: uv.data[lo.index].uv = (P[lo.vertex_index, 1] - Y0, P[lo.vertex_index, 0] - cx)
     # bordo: frangia chiara e, sopra, il cordoncino blu (Nu 15:38); sul velo una riga di ricamo
     bordo = np.minimum.reduce([P[:, 0] - P[:, 0].min(), P[:, 0].max() - P[:, 0], P[:, 1] - Y0 if not z else np.full(len(P), 9.), Y1 - P[:, 1]]); col = np.ones((len(P), 3))
@@ -299,22 +347,29 @@ def tubo(P, r, n, col, nome='t'):
         vs += [p + (u * math.cos(j / n * TAU) + w * math.sin(j / n * TAU)) * q for j in range(n)]
         if i: fs += [((i - 1) * n + j, (i - 1) * n + (j + 1) % n, i * n + (j + 1) % n, i * n + j) for j in range(n)]
     fs += [tuple(range(n))[::-1], tuple(range((len(P) - 1) * n, len(P) * n))]; o = ogg(nome, vs, fs); colora(o, lin(col)); return o
-def anello(v, z, alt, sp, col, k, capi=True, righe=False): # cintura: segue il contorno della tunica alla vita
-    q = v[(abs(v[:, 2] - z) < alt * .8)]; c = np.median(q, axis=0); q = q[np.hypot(q[:, 0] - c[0], q[:, 1] - c[1]) < .26 * k]; n = 64; r = np.zeros(n); a = np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0]); R = np.hypot(q[:, 0] - c[0], q[:, 1] - c[1])
-    for j in range(n): d = np.abs((a - j / n * TAU + math.pi) % TAU - math.pi) < .09; r[j] = R[d].max() if d.any() else 0
-    r[r == 0] = np.median(r[r > 0]); r = np.minimum(r, np.median(r) * 1.16); r = sum(np.roll(r, i) for i in (-2, -1, 0, 1, 2)) / 5 + .003; pf = [(0, -.5), (sp, -.42), (sp * 1.25, 0), (sp, .42), (0, .5)]; vs, fs = [], []
-    for i, (e, h) in enumerate(pf):
-        for j in range(n): t = j / n * TAU; w = r[j] + e; vs.append((c[0] + w * math.cos(t), c[1] + w * math.sin(t), z + h * alt + .004 * math.sin(t * 2)))
-        if i: fs += [((i - 1) * n + j, (i - 1) * n + (j + 1) % n, i * n + (j + 1) % n, i * n + j) for j in range(n)]
-    o = ogg('cinta', vs, fs); colora(o, lin(col)); pz = [o]
+def anello(v, z, alt, sp, col, k, capi=True, righe=False):
+    """Fascia tessuta, piatta: abbraccia la tunica giro per giro, sale e scende con lei; i capi cadono sulle pieghe. Righe di trama nei colori dei vertici."""
+    q = v[(abs(v[:, 2] - z) < alt * .9)]; c = np.median(q, axis=0); q = q[np.hypot(q[:, 0] - c[0], q[:, 1] - c[1]) < .27 * k]; n = 96; a = np.arctan2(q[:, 1] - c[1], q[:, 0] - c[0]); R = np.hypot(q[:, 0] - c[0], q[:, 1] - c[1]); H = np.linspace(-.5, .5, 9); r = np.zeros((len(H), n))
+    for i, h in enumerate(H): # ogni riga della fascia segue la tunica alla sua altezza
+        for j in range(n): d = (np.abs((a - j / n * TAU + math.pi) % TAU - math.pi) < .07) & (abs(q[:, 2] - z - h * alt) < .017); r[i, j] = np.percentile(R[d], 90) if d.any() else 0
+    med = np.median(r[r > 0]); r[r == 0] = med; r = np.minimum(r, med * 1.35); g_ = lambda m, e: sum(np.roll(m, i, 1) for i in range(-e, e + 1)) / (2 * e + 1); r = np.maximum(g_(r, 3), .6 * g_(r, 1) + .4 * r); r = (np.pad(r, ((1, 1), (0, 0)), 'edge')[:-2] + r * 2 + np.pad(r, ((1, 1), (0, 0)), 'edge')[2:]) / 4; r = .5 * r + .5 * r.max(0) + .0035; base = lin(col); chiara = np.minimum(1, base * 2.6 + .05)
+    riga = lambda h: chiara if .20 < abs(h) < .30 else base * (.72 if abs(h) > .46 else 1.)
+    vs, fs, co = [], [], []; righe_ = [(h, 0) for h in H] + [(h, 1) for h in H[::-1]]
+    for i, (h, f) in enumerate(righe_):
+        for j in range(n): t = j / n * TAU; w = r[i if not f else len(H) * 2 - 1 - i, j] + (sp * (1 - .7 * (abs(h) > .45)) if not f else -.004) + .0012 * math.sin(t * 7 + h * 9) * (1 - f); vs.append((c[0] + w * math.cos(t), c[1] + w * math.sin(t), z + h * alt + .005 * math.sin(t * 2 + 1))); co.append(riga(h))
+        fs += [(i * n + j, i * n + (j + 1) % n, ((i + 1) % len(righe_)) * n + (j + 1) % n, ((i + 1) % len(righe_)) * n + j) for j in range(n)]
+    o = ogg('cinta', vs, fs); colora(o, np.array(co)); pz = [o]
     if capi:
-        j = int(n * .72); t = j / n * TAU; p0 = V((c[0] + (r[j] + sp) * math.cos(t), c[1] + (r[j] + sp) * math.sin(t), z))
-        for dx, L in ((-max(.014, alt * .35), capi), (max(.016, alt * .35), capi * .86)): # le due code affiancate, mai una dentro l'altra
-            nl = 14; vs = []
+        j = int(n * .72); t = j / n * TAU; rr = r[:, j].max() + sp; p0 = V((c[0] + rr * math.cos(t), c[1] + rr * math.sin(t), z)); la = min(alt * .62, .034 * k)
+        nodo = tubo([p0 + V((-la * .55, .002, .006)), p0 + V((-la * .2, -.006, .003)), p0 + V((la * .25, -.006, -.003)), p0 + V((la * .6, .002, -.007))], [.5 * la, .62 * la, .62 * la, .5 * la], 10, col); q_ = cos_(nodo); q_[:, 1] = p0.y - .004 + (q_[:, 1] - p0.y) * .42; metti(nodo, q_); pz.append(nodo)
+        for s_, dx, L in ((-1, -la * .42, capi), (1, la * .5, capi * .84)):
+            nl, nt = 22, 5; vs, co = [], []
             for i in range(nl):
-                h = i / (nl - 1) * L; zz = z - h; vic = v[(abs(v[:, 2] - zz) < .02) & (abs(v[:, 0] - p0.x - dx) < .03)]; y = min(vic[:, 1].min() if len(vic) else p0.y, p0.y) - .007
-                for e in (-1, 1): vs.append((p0.x + dx + e * alt * .30 + .004 * math.sin(i * .8), y, zz))
-            y = np.array([a[1] for a in vs]); y = np.convolve(np.pad(y, 3, 'edge'), np.ones(7) / 7, 'valid'); vs = [(a[0], b, a[2]) for a, b in zip(vs, y)]; q = ogg('capo', vs, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(nl - 1)]); m = q.modifiers.new('s', 'SOLIDIFY'); m.thickness = .004; applica(q); colora(q, lin(col)); pz.append(q)
+                h = i / (nl - 1); zz = z - .008 - h * L; lar = la * (.55 + .45 * min(1, h * 6)); storto = s_ * .030 * h * k + .004 * math.sin(h * 9 + s_)
+                for e in np.linspace(-.5, .5, nt): x = p0.x + dx + storto + e * lar; vic = v[(abs(v[:, 2] - zz) < .022) & (abs(v[:, 0] - x) < .020)]; y = vic[:, 1].min() if len(vic) else p0.y; vs.append([x, min(y, p0.y + .03), zz]); co.append(chiara if abs(h - .90) < .025 or .93 < h else base * (1.12 if abs(e) < .3 else .9))
+            P_ = np.array(vs).reshape(nl, nt, 3); y = P_[..., 1]
+            for _ in range(3): y = np.minimum(y, (np.pad(y, ((1, 1), (0, 0)), 'edge')[:-2] + y + np.pad(y, ((1, 1), (0, 0)), 'edge')[2:]) / 3)
+            P_[..., 1] = y - .0055; q = ogg('capo', P_.reshape(-1, 3), [(i * nt + e, i * nt + e + 1, (i + 1) * nt + e + 1, (i + 1) * nt + e) for i in range(nl - 1) for e in range(nt - 1)]); colora(q, np.array(co)); m = q.modifiers.new('s', 'SOLIDIFY'); m.thickness = .0035; applica(q); pz.append(q)
     return pz
 
 def valuta(b, extra=None): # corpo a riposo coi lineamenti applicati
@@ -461,13 +516,15 @@ def fai(nome):
         if mf.max() > .3: o, i, no = gruppi(v0, finale, f, mf, .0034, fm, lambda q: .0195, .0044, .0013, 12, BB, Rt, onda=.10, nmax=170, carte=((0, 1.1, 1., 0), (.3, .8, 1.05, 1))); ciocche(o, i, no, 'barba')
     # --- mantello o velo ---
     nap = []
-    if fig.get('manto'):
-        collisore(tun, .005, 14); collisore(cap, .003, 25); vtot = np.vstack([testa_v, cos_(cap)]); man, pin, ang = telo(sk, fig, fig['manto'], finale, vtot); stoffa(man, 58, massa=.3, pieghe=.25, pin=pin, interna=True); vm = cos_(man); print('  mantello', len(vm), round(time.time() - t0, 1)); liscia_bordi(man, 3); rifinisci(man, 2, 1)
-        if fig['manto'] in ('spalle', 'capo'):
+    if fig.get('manto') == 'meil':
+        collisore(tun, .006, 10); man = meil(sk, fig, v0, W, finale); arti = som('avambraccio', 'mano', 'dita', 'punte') > .5; dor = som('bacino', 'petto', 'coscia') > .6; libera(man, finale, [q for q in f if arti[list(q)].all()], finale, [q for q in f if dor[list(q)].all()], .008); stoffa(man, 46, massa=.3, pieghe=.08, pin='pin', taglio=3, attrito=10); rifinisci(man, 2, 0); tun.modifiers.clear(); print('  manto', len(man.data.vertices), round(time.time() - t0, 1))
+    elif fig.get('manto'):
+        collisore(tun, .004, 6); collisore(cap, .003, 14); vtot = np.vstack([testa_v, cos_(cap)]); man, pin, ang = telo(sk, fig, fig['manto'], finale, vtot); stoffa(man, 74, massa=.22, pieghe=.03, pin=pin, interna=True, taglio=1.5, attrito=5); vm = cos_(man); print('  mantello', len(vm), round(time.time() - t0, 1)); liscia_bordi(man, 3); rifinisci(man, 2, 1)
+        if fig['manto'] in ('spalle', 'capo', 'spalla'):
             vf = cos_(man) # la lisciatura ritira gli angoli: la nappa si attacca dove sono ora
             for a in ang: q = V(vf[np.linalg.norm(vf - vm[a], axis=1).argmin()]); nap.append(tubo([q + V((0, 0, .004)), q - V((0, 0, .012)), q - V((0, 0, .022)), q - V((0, 0, .075))], [.0025, .0055, .0035, .0075], 7, 0xd8d0bd)); nap.append(tubo([q, q - V((.003, .002, .08))], .0014, 4, 0x2a4a94))
         tun.modifiers.clear(); cap.modifiers.clear()
-        if fig['manto'] != 'spalle': # il pelo sotto il velo resta sotto il velo
+        if fig['manto'] not in ('spalle', 'spalla'): # il pelo sotto il velo resta sotto il velo
             vm2 = cos_(man); BM_ = BVHTree.FromPolygons([V(q) for q in vm2], [tuple(q.vertices) for q in man.data.polygons]); ct = V(testa_v.mean(0)); from collections import Counter; cb = Counter(e for q in man.data.polygons for e in q.edge_keys); orlo = [vm2[a] for e, n in cb.items() if n == 1 for a in e]; KO = KDTree(len(orlo)); [KO.insert(V(q), i) for i, q in enumerate(orlo)]; KO.balance()
             def sotto(x): # quanto sporge dal velo, e se lì è coperto lontano dall'orlo
                 di = V(x) - ct; h = BM_.ray_cast(ct, di.normalized(), .4); return (0., False) if h[0] is None else (di.length - h[3] + .009, KO.find(h[0])[2] > .045)
@@ -494,6 +551,17 @@ def fai(nome):
                 if n and via_: # le ciocche tolte non si disegnano; i punti restano, perché i lineamenti variabili li contano
                     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[f_ for f_ in bm.faces if f_.calc_area() < 1e-12], context='FACES_ONLY'); bm.to_mesh(o.data); bm.free()
     pz = nap
+    if not SV:
+        H_ = som('mano', 'dita', 'punte') > .5; fm_ = [q for q in f if H_[list(q)].all()]; tor = som('bacino', 'petto', 'coscia', 'braccio', 'clavicola') > .6; ft_ = [q for q in f if tor[list(q)].all()]; print('  stoffa nelle mani', [(o.name, libera(o, finale, fm_, finale, ft_)) for o in (tun, man) if o]); vt = cos_(tun)
+        if man: # il manto sta sempre sopra la tunica, tranne dove c'è una mano
+            tb, mb = BVHTree.FromPolygons([V(q) for q in vt], [tuple(q.vertices) for q in tun.data.polygons]), BVHTree.FromPolygons([V(q) for q in finale], fm_); vm = cos_(man); ed_ = np.array([e.vertices[:] for e in man.data.edges]); cn = np.bincount(ed_.ravel(), minlength=len(vm)).clip(1)[:, None]
+            for _ in range(4):
+                sp = np.zeros_like(vm)
+                for i, q in enumerate(vm):
+                    h = tb.find_nearest(V(q), .03)
+                    if h[0] is not None and (e_ := (V(q) - h[0]).dot(h[1])) < .005 and mb.find_nearest(V(q), .012)[0] is None: sp[i] = np.array(h[1]) * (.006 - e_)
+                m_ = np.zeros_like(vm); np.add.at(m_, ed_[:, 0], sp[ed_[:, 1]]); np.add.at(m_, ed_[:, 1], sp[ed_[:, 0]]); vm = vm + np.where(np.abs(sp).sum(1)[:, None] > 0, sp, m_ / cn)
+            metti(man, vm); print('  manto sopra la tunica', int((np.abs(sp).sum(1) > 0).sum()))
     # --- sandali ---
     if not fig.get('scalzo'):
         for l, sg in (('L', 1), ('R', -1)):
@@ -524,6 +592,11 @@ def fai(nome):
     # --- pelle visibile, occhi, atlante ---
     vis = (som('testa', 'collo') > .3) | (som('mano', 'dita', 'punte', 'avambraccio') > .02) | (v0[:, 2] > sk.c['collo'][2] - .13 * k) & (np.abs(v0[:, 0]) < .19 * k) | (v0[:, 2] < max(.5, fig['tunica'] + .14) * k) & (som('stinco', 'piede', 'coscia') > .3)
     if fig.get('sacco'): vis |= som('braccio') > .5
+    if tun: # pelle che la stoffa, dopo la caduta, non copre più: maniche risalite, ascelle
+        cs = [BVHTree.FromPolygons([V(q) for q in cos_(o)], [tuple(q.vertices) for q in o.data.polygons]) for o in (tun, man) if o]; no_ = np.zeros_like(finale); fa_ = np.array([q[:3] for q in f]); nn_ = np.cross(finale[fa_[:, 1]] - finale[fa_[:, 0]], finale[fa_[:, 2]] - finale[fa_[:, 0]]); [np.add.at(no_, fa_[:, c], nn_) for c in range(3)]; no_ /= np.linalg.norm(no_, axis=1)[:, None] + 1e-12
+        nuda = np.array([not w and all(b.ray_cast(V(q) + V(n) * .001, V(n), .14)[0] is None for b in cs) for q, n, w in zip(finale, no_, vis)]) & (som('braccio', 'clavicola', 'petto') > .4); scoperte = int(nuda.sum()); nuda |= vis & (som('braccio', 'avambraccio') > .5) # e un tratto dentro l'imbocco della manica
+        for _ in range(8): m_ = nuda.copy(); m_[EDG[:, 0]] |= nuda[EDG[:, 1]]; m_[EDG[:, 1]] |= nuda[EDG[:, 0]]; nuda = m_
+        vis |= nuda & (som('braccio', 'clavicola', 'petto') > .4); print('  pelle scoperta', scoperte)
     pv, pf, pu, us = tieni(finale, f, uvf, vis); pelle = oggu('pelle', pv, pf, pu); og = v0[tw]; orl = np.abs(v0[:, 0]) > np.percentile(np.abs(og[:, 0]), 96.5); cuf = np.maximum(SM * .75, m_barba * .30 if fig.get('barba') else np.zeros(len(v0)))
     if os.path.exists(os.path.join(TUFT, nome + '.npz')): cuf = np.maximum(radici(nome, finale), m_barba * .45 if fig.get('barba') else 0)
     for _ in range(2): su = np.zeros(len(v0)); nu = np.zeros(len(v0)); np.add.at(su, EDG[:, 0], cuf[EDG[:, 1]]); np.add.at(nu, EDG[:, 0], 1); cuf = .5 * cuf + .5 * su / np.maximum(nu, 1)
