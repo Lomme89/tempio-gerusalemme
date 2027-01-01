@@ -169,3 +169,8 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - Il conto è pesante ma il cielo è fermo: si fa una volta per ora e resta un'immagine della cupola (4096×1024, 3072×768 sui telefoni). Poi bastano due letture per punto di cielo.
 - L'immagine tiene luce del sole, luce del cielo, distanza e copertura: il colore lo mette il cielo.
 - La luce ambiente usa ancora le nuvole piatte di Sky.
+
+## Terreno a esagoni e mura come schermo (1/1/2027)
+
+- Terreno: ogni esagono legge la stessa trama spostata e girata a caso (idea di Mikkelsen, JCGT 2022), ora anche per rilievo e ruvidezza, che prima non seguivano il colore. Due letture invece di tre, perché il peso minore si sottrae. Da vicino le pietre non si ripetono; da lontano cambia poco.
+- Orizzonti: contano anche le mura, prese dall'alto una volta all'avvio. Dove c'è un vuoto sotto (porte, portici, tetti) la cella non vale come ostacolo: per questo i palazzi restano quasi tutti fuori. 36 punti provati, nessun punto visibile nascosto. Guadagno: di solito 0-6% di triangoli, fino all'80% accanto alle mura.

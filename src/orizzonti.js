@@ -3,13 +3,15 @@
 // Idea: Downs, Akenine-Möller, Séquin, «Occlusion Horizons for Driving Through Urban Scenery» (I3D 2001).
 import { quotaT } from './terreno.js';
 const X0 = -260, Z0 = -260, NX = 620, NZ = 1220, RAGGI = 480, ANELLI = 40, R0 = 2.5, KA = Math.log(1.145), FINE = R0 * Math.exp(KA * (ANELLI - 1)), AVANTI = 1.1;
-let campo = null, case_ = null, H = new Float32Array(RAGGI * ANELLI), T = new Float32Array(RAGGI * ANELLI); export const orizzonti = { attivo: false, spento: false, nascoste: 0 };
+let campo = null, case_ = null, masse = null, H = new Float32Array(RAGGI * ANELLI), T = new Float32Array(RAGGI * ANELLI); export const orizzonti = { attivo: false, spento: false, nascoste: 0 };
 const sin = Float32Array.from({ length: RAGGI }, (_, i) => Math.sin(i / RAGGI * 2 * Math.PI)), cos = Float32Array.from({ length: RAGGI }, (_, i) => Math.cos(i / RAGGI * 2 * Math.PI));
 const passi = []; for (let r = 1; r < FINE; r += Math.max(.7, r * .035)) passi.push([r, Math.max(0, Math.ceil(Math.log(r / R0) / KA))]);
 /** l: [{ m: matrice, alto(x, z): quota del tetto nel sistema della casa, o null }]. */
 export const conCase = l => { case_ = l; campo = null; };
+/** Mura e palazzi visti dall'alto: f(i, j) = quota sicura della cella, o -1e9 dove sotto c'è un vuoto (porte, portici, tettoie). */
+export const conMasse = f => { masse = f; campo = null; };
 function prepara() {
-  campo = new Float32Array(NX * NZ); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) campo[j * NX + i] = quotaT(X0 + i + .5, Z0 + j + .5) - .25;
+  campo = new Float32Array(NX * NZ); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) campo[j * NX + i] = Math.max(quotaT(X0 + i + .5, Z0 + j + .5) - .25, masse ? masse(i, j) : -1e9);
   for (const { m, alto } of case_ ?? []) { const e = m.elements, k2 = e[0] * e[0] + e[2] * e[2], R = 4.6 * Math.sqrt(k2); // m: solo giro attorno a y e scala
     for (let j = Math.floor(e[14] - R - Z0); j <= e[14] + R - Z0; j++) for (let i = Math.floor(e[12] - R - X0); i <= e[12] + R - X0; i++) { if (i < 0 || j < 0 || i >= NX || j >= NZ) continue; let b = 1e9; // la cella è alta quanto il suo punto più basso
       for (let g = 0; g < 9 && b > -1e8; g++) { const dx = X0 + i + .05 + (g % 3) * .45 - e[12], dz = Z0 + j + .05 + Math.floor(g / 3) * .45 - e[14], y = alto((dx * e[0] + dz * e[2]) / k2, (dx * e[8] + dz * e[10]) / k2); b = y === null ? -1e9 : Math.min(b, y); }

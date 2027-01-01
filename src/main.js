@@ -12,6 +12,7 @@ import './interni.js';
 import { dentroReggia, suoloReggia } from './reggia.js';
 import { creaSonde } from './sonde.js';
 import { creaRimbalzo } from './rimbalzo.js';
+import { conMasse } from './orizzonti.js';
 import { cieloConNubi, creaNubi } from './nubi.js';
 import { creaSuolo } from './suolo.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -165,7 +166,9 @@ resa = new Resa(scena, camera, fumo.punti, leggero); resa.mix.uniforms.sole.valu
 resa.conLuci(mappaLucerne(luciSoglia()), new THREE.Vector3(96.6 * C, 9.6 * C + 1, 0)); resa.luci.value = buio;
 // Luce rimbalzata nelle vie: conta ciò che è solido, non piante, tende, oggetti e persone
 if (!senza.has('rimbalzo')) { rimbalzo = creaRimbalzo(renderer, { dirSole, cubo: cuboAria.texture, leggero }); resa.conRimbalzo(rimbalzo.uniforms); rimbalzo.avvia(terraEnv.material.color, sole);
-  rimbalzo.fotografa(scena, () => { const via = [citta.piante, persone, arredi, suoloVivo.gruppo, cielo, stelle, ...scena.children.filter(o => ![terreno, tempio.gruppo, citta.gruppo].includes(o))], era = via.map(o => o.visible); via.forEach(o => { o.visible = false; }); const cv = citta.case.visible; citta.case.visible = true; tutteInOmbra(true); return () => { via.forEach((o, i) => { o.visible = era[i]; }); citta.case.visible = cv; rifai(); }; }); }
+  rimbalzo.fotografa(scena, () => { const via = [citta.piante, persone, arredi, suoloVivo.gruppo, cielo, stelle, ...scena.children.filter(o => ![terreno, tempio.gruppo, citta.gruppo].includes(o))], era = via.map(o => o.visible); via.forEach(o => { o.visible = false; }); const cv = citta.case.visible; citta.case.visible = true; tutteInOmbra(true); return () => { via.forEach((o, i) => { o.visible = era[i]; }); citta.case.visible = cv; rifai(); }; });
+  // Mura e palazzi fanno da schermo a ciò che hanno dietro; il tempio no, perché si può aprire in spaccato
+  conMasse(rimbalzo.masse(scena, () => { const via = [...scena.children.filter(o => o !== citta.gruppo), citta.case, citta.piante], era = via.map(o => o.visible); via.forEach(o => { o.visible = false; }); return () => via.forEach((o, i) => { o.visible = era[i]; }); })); }
 composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(LW(), LH());
 composer.addPass(resa);
 const colore = senza.has('colore') ? null : new Colore(); let sala = 0; if (colore) composer.addPass(colore); else composer.addPass(new UnrealBloomPass(new THREE.Vector2(LW(), LH()), .05, .4, 6)); if (!colore) composer.addPass(new OutputPass());

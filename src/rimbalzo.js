@@ -26,7 +26,8 @@ export function creaRimbalzo(renderer, { dirSole, cubo, leggero }) {
   const nuovo = () => new THREE.WebGLRenderTarget(NX * 4, NZ, { ...F, type: THREE.HalfFloatType, count: 2 }); let fatto = null, lavoro = null, base = null, coda = [], recinto = null, pronto = false, fai = false;
   const un = { alto: { value: alto.texture }, sole: { value: dirSole }, cielo: { value: cubo }, terraL: { value: new THREE.Color() }, soleE: { value: new THREE.Color() }, soleT: { value: 0 }, ombre: { value: ombra.texture }, base: { value: null }, A0: { value: new THREE.Vector3() }, giro: { value: 0 } };
   const mat = (fragmentShader, extra) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: un, vertexShader: vert, fragmentShader: COMUNE + fragmentShader, depthTest: false, depthWrite: false, ...extra });
-  const quota = new THREE.ShaderMaterial({ vertexShader: 'varying float y; void main(){ vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\np=modelMatrix*p; y=p.y; gl_Position=projectionMatrix*viewMatrix*p; }', fragmentShader: 'varying float y; void main(){ gl_FragColor=vec4(y,0.,0.,1.); }', side: THREE.DoubleSide });
+  const quota = new THREE.ShaderMaterial({ vertexShader: 'varying float y; void main(){ vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\np=modelMatrix*p; y=p.y; gl_Position=projectionMatrix*viewMatrix*p; }', fragmentShader: 'varying float y; void main(){ gl_FragColor=vec4(y,1.,0.,1.); }', side: THREE.DoubleSide }), volte = quota.clone(); // volte: solo le facce che guardano in giù
+  volte.side = THREE.BackSide;
   // Fin dove arriva l'ombra sopra ogni punto
   const mOmbra = mat(`layout(location=0) out vec4 o; void main(){ vec2 p=vec2(${X0}.,${Z0}.)+u*vec2(${LX}.,${LZ}.); float l=max(length(sole.xz),1e-3),k=sole.y/l,t=1.6,m=-500.; vec2 d=sole.xz/l; for(int i=0;i<44;i++){ m=max(m,A(p+d*t)-t*k); t+=max(1.,t*.07); } o=vec4(m,0.,0.,1.); }`);
   const CIELO = `uniform samplerCube cielo; uniform vec3 terraL; vec3 aperto(vec3 d){ vec3 v=min(textureLod(cielo,vec3(d.x,max(d.y,.01),d.z),0.).rgb,vec3(20.)); return mix(terraL,v,smoothstep(-.02,.02,d.y)); }
@@ -47,6 +48,16 @@ export function creaRimbalzo(renderer, { dirSole, cubo, leggero }) {
   return {
     uniforms: u, get attivo() { return coda.length > 0 || fai; }, forza: .55,
     /** Mappa delle quote: la città vista dall'alto. nascondi(): lascia solo ciò che è solido; restituisce come rimettere a posto. */
+    /** Solo mura e palazzi, per gli orizzonti (orizzonti.js): quota più bassa di ogni metro quadro e dei suoi bordi, niente dove si passa sotto. */
+    masse(scena, nascondi) {
+      const Q = LX * 2, P = LZ / 2, rt = new THREE.WebGLRenderTarget(Q, P, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), rimetti = nascondi(), ov = scena.overrideMaterial, bg = scena.background, su = renderer.shadowMap.needsUpdate, col = renderer.getClearColor(new THREE.Color()).clone(), al = renderer.getClearAlpha(), d = new Float32Array(Q * P * 4), fine = new Float32Array(Q * LZ * 2);
+      const c = new THREE.OrthographicCamera(-LX / 2, LX / 2, LZ / 8, -LZ / 8, 1, 900); c.up.set(0, 0, -1); scena.background = null; renderer.shadowMap.needsUpdate = false; renderer.setClearColor(0, 1);
+      for (let t = 0; t < 4; t++) { const z = Z0 + (t + .5) * LZ / 4; c.position.set(X0 + LX / 2, 500, z); c.lookAt(X0 + LX / 2, 0, z); c.updateMatrixWorld();
+        for (const sotto of [false, true]) { scena.overrideMaterial = sotto ? volte : quota; renderer.setClearColor(0, 1); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scena, c); renderer.readRenderTargetPixels(rt, 0, 0, Q, P, d);
+          for (let j = 0; j < P; j++) for (let i = 0; i < Q; i++) { const s = ((P - 1 - j) * Q + i) * 4, k = (t * P + j) * Q + i; if (!sotto) fine[k] = d[s + 1] > .5 ? d[s] : -1e9; else if (d[s + 1] > .5 && d[s] > quotaT(X0 + (i + .5) / 2, Z0 + (t * P + j + .5) / 2) + .4) fine[k] = -1e9; } } }
+      rt.dispose(); renderer.setRenderTarget(null); scena.overrideMaterial = ov; scena.background = bg; renderer.shadowMap.needsUpdate = su; renderer.setClearColor(col, al); rimetti();
+      return (i, j) => { let m = 1e9; for (let b = j * 2 - 1; b <= j * 2 + 2; b++) for (let a = i * 2 - 1; a <= i * 2 + 2; a++) m = Math.min(m, a < 0 || b < 0 || a >= Q || b >= LZ * 2 ? -1e9 : fine[b * Q + a]); return m; };
+    },
     fotografa(scena, nascondi) {
       const c = new THREE.OrthographicCamera(-LX / 2, LX / 2, LZ / 2, -LZ / 2, 1, 900), rimetti = nascondi(), ov = scena.overrideMaterial, bg = scena.background, su = renderer.shadowMap.needsUpdate, col = renderer.getClearColor(new THREE.Color()).clone(), al = renderer.getClearAlpha(), tm = renderer.toneMapping;
       c.position.set(X0 + LX / 2, 500, Z0 + LZ / 2); c.up.set(0, 0, -1); c.lookAt(X0 + LX / 2, 0, Z0 + LZ / 2); c.updateMatrixWorld(); scena.overrideMaterial = quota; scena.background = null; renderer.shadowMap.needsUpdate = false; renderer.setClearColor(0x000000, 1);

@@ -88,21 +88,36 @@ function mesh(g, mat, abbassa) {
   if (!abbassa) campo_ = (x, z) => { const u = (x - g.x0) / g.step, v = (z - g.z0) / g.step, i0 = Math.floor(u), a = u - i0, j0 = Math.floor(v), e = v - j0, q = j0 * g.nx + i0, m = (A, l, o) => (A[q * l + o] * (1 - a) + A[(q + 1) * l + o] * a) * (1 - e) + (A[(q + g.nx) * l + o] * (1 - a) + A[(q + g.nx + 1) * l + o] * a) * e; return { c: [0, 1, 2].map(o => m(col, 3, o)), e: m(erba, 1, 0) }; };
   const o = new THREE.Mesh(b, mat); o.receiveShadow = true; o.castShadow = !abbassa; return o;
 }
+// Trama senza ripetizioni: il suolo è diviso in esagoni e ognuno legge la stessa immagine spostata e girata a caso; fra l'uno e l'altro si sfuma.
+// Idea: Mikkelsen, «Practical Real-Time Hex-Tiling» (JCGT 2022). Qui il peso minore si sottrae: bastano due letture invece di tre.
+const ESAGONI = `
+  vec2 esU, esV; vec4 esGu, esGv; mat2 esRu, esRv; float esK;
+  vec3 esCaso( vec2 v ) { vec3 p = fract( v.xyx * vec3( .1031, .1030, .0973 ) ); p += dot( p, p.yxz + 33.33 ); return fract( ( p.xxy + p.yzz ) * p.zyx ); }
+  void esUno( vec2 v, vec2 u, vec2 dx, vec2 dy, out vec2 o, out vec4 g, out mat2 r ) { vec3 c = esCaso( v ); float a = c.z * 6.2831853, s = sin( a ), k = cos( a ); r = mat2( k, s, - s, k ); o = r * u + c.xy; g = vec4( r * dx, r * dy ); }
+  void esagoni( vec2 u, float n ) { vec2 q = mat2( 1., 0., - .57735027, 1.15470054 ) * u * 1.35, b = floor( q ), f = fract( q ); float z = 1. - f.x - f.y, s = step( 0., - z ), t = 2. * s - 1.; vec3 w = vec3( - z * t, s - f.y * t, s - f.x * t );
+    vec2 v1 = b + s, v2 = b + vec2( s, 1. - s ), v3 = b + vec2( 1. - s, s ), i = v1, j = v2; float m = min( w.x, min( w.y, w.z ) ); w -= m; vec2 p = w.xy; if ( w.x <= 0. ) { i = v2; j = v3; p = w.yz; } else if ( w.y <= 0. ) { j = v3; p = w.xz; }
+    vec2 dx = dFdx( u ) * n, dy = dFdy( u ) * n; esUno( i, u, dx, dy, esU, esGu, esRu ); esUno( j, u, dx, dy, esV, esGv, esRv ); esK = smoothstep( .3, .7, p.y / max( p.x + p.y, 1e-4 ) ); }
+  vec4 esT( sampler2D t ) { return mix( textureGrad( t, esU, esGu.xy, esGu.zw ), textureGrad( t, esV, esGv.xy, esGv.zw ), esK ); }
+  vec4 esN( sampler2D t ) { vec4 a = textureGrad( t, esU, esGu.xy, esGu.zw ), b = textureGrad( t, esV, esGv.xy, esGv.zw ); a.xy = ( ( a.xy * 2. - 1. ) * esRu ) * .5 + .5; b.xy = ( ( b.xy * 2. - 1. ) * esRv ) * .5 + .5; return mix( a, b, esK ); }
+  vec4 esA = vec4( -1. ); vec4 esUna( sampler2D t ) { if ( esA.x < 0. ) esA = esT( t ); return esA; } // occlusione e ruvidezza stanno nella stessa immagine
+  #define LEGGI_N( t, u ) esN( t )
+  #define LEGGI_A( t, u ) esUna( t )
+`;
 export function materialeTerreno(sponda = false) {
   const mat = pbr('terra', { vertexColors: true, metalness: 0, normalScale: new THREE.Vector2(1.1, 1.1) }); conRuvido(fuoriSale(mat));
   // Seconda lettura della texture a scala maggiore, per nascondere la ripetizione da lontano
   mat.customProgramCacheKey = () => 'terreno' + sponda;
   const prato = texture('prato').map; const greto = sponda && texture('greto'); mat.userData.altre = sponda ? [prato, greto.map, greto.arm] : [prato]; mat.onBeforeCompile = s => { s.uniforms.prato = { value: prato }; ruvido(mat, s, .9); if (!sponda) s.uniforms.rumore3 = RUMORE3; // la sponda usa già 16 texture
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPm; attribute float erba; varying float vErba;').replace('#include <project_vertex>', '#include <project_vertex>\nvPm = position; vErba = erba;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPm; varying float vErba; uniform sampler2D prato;' + (sponda ? RUMORE_CALCOLATO : RUMORE)).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPm; varying float vErba; uniform sampler2D prato;' + ESAGONI + (sponda ? RUMORE_CALCOLATO : RUMORE)).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float kM = smoothstep( 14., 1.5, length( vViewPosition ) ) * .55; if ( kM > .001 ) { vec3 p = vPm * 34.; const vec2 eM = vec2( .35, 0. ); float a = N3( p ); vec3 g = vec3( N3( p + eM.xyy ), N3( p + eM.yxy ), N3( p + eM.yyx ) ) - a; normal = normalize( normal - kM * 1.5 * ( mat3( viewMatrix ) * g ) ); diffuseColor.rgb *= 1. + ( a - .5 ) * kM; } }`);
     s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `
-      float sceltaT = smoothstep(.42, .58, N3(vPm * .09)); vec2 uvT = mat2(.788, .616, -.616, .788) * vMapUv * .83 + .37;
-      vec4 vicinoT = mix(texture2D(map, vMapUv), texture2D(map, uvT), sceltaT), mediaT = texture2D(map, vMapUv * .137 + .31), lontanoT = texture2D(map, vMapUv * .021 + .7);
+      esagoni( vMapUv, exp2( nitore ) );
+      vec4 vicinoT = esT(map), mediaT = texture2D(map, vMapUv * .137 + .31), lontanoT = texture2D(map, vMapUv * .021 + .7);
       float distT = smoothstep(25., 260., length(vViewPosition));
       vec3 lumaT = vec3(dot(mediaT.rgb, vec3(.33)) + dot(lontanoT.rgb, vec3(.33))) * 1.55;
       diffuseColor.rgb *= mix(vicinoT.rgb, mix(vicinoT.rgb, vec3(.36, .275, .17), .62), distT) * mix(vec3(1.), .32 + lumaT * 1.15, .85) * .80 * (.80 + .45 * N3(vPm * .22) * N3(vPm * 1.1 + 5.) + .12 * N3(vPm * .035));
-      { float maE = vErba + (N3(vPm * .16 + 11.) - .5) * .55 + (N3(vPm * .9 + 3.) - .5) * .40 + (N3(vPm * 5. + 1.) - .5) * .22, kE = smoothstep(.30, .58, maE); vec3 pE = mix(texture2D(prato, vMapUv), texture2D(prato, uvT), sceltaT).rgb; float lE = dot(pE, vec3(.3, .6, .1));
+      { float maE = vErba + (N3(vPm * .16 + 11.) - .5) * .55 + (N3(vPm * .9 + 3.) - .5) * .40 + (N3(vPm * 5. + 1.) - .5) * .22, kE = smoothstep(.30, .58, maE); vec3 pE = esT(prato).rgb; float lE = dot(pE, vec3(.3, .6, .1));
         vec3 seccoE = mix(vec3(1.02, .86, 1.35), vec3(2.05, 1.12, 1.55), smoothstep(.35, .75, N3(vPm * .055 + 20.) * .7 + N3(vPm * .35) * .3)); pE = mix(pE, vec3(.118, .142, .040), distT * .75) * seccoE * (.72 + .5 * N3(vPm * .3 + 9.)); diffuseColor.rgb = mix(diffuseColor.rgb, pE * mix(vec3(1.), vColor.rgb, .35), kE * .88); }`);
     // Sponda: pietra e ciottoli verso l'acqua, terra ed erba verso fuori; bagnato fin dove l'acqua arriva
     if (sponda) { s.uniforms.greto = { value: greto.map }; s.uniforms.gretoA = { value: greto.arm }; s.vertexShader = s.vertexShader.replace('varying float vErba;', 'varying float vErba; attribute vec2 riva, uvR; varying vec2 vRiva, vUvR;').replace('vErba = erba;', 'vErba = erba; vRiva = riva; vUvR = uvR;');

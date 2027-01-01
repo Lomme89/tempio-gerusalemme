@@ -12,7 +12,10 @@ sost('opaque_fragment', 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
 
 // Quando la scena si disegna con meno punti (ritmo.js) le trame vanno lette più nitide, se no la ricostruzione in resa.js non ha dettaglio da recuperare.
 // three non conosce questo valore: lo si scrive nei programmi solo quando cambia.
-SC.map_pars_fragment += '\nuniform float nitore;'; sost('map_fragment', 'texture2D( map, vMapUv )', 'texture2D( map, vMapUv, nitore )'); SC.normal_fragment_maps = SC.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )', 'texture2D( normalMap, vNormalMapUv, nitore )');
+SC.map_pars_fragment += '\nuniform float nitore;'; sost('map_fragment', 'texture2D( map, vMapUv )', 'texture2D( map, vMapUv, nitore )'); 
+// Il terreno legge le sue trame a esagoni (terreno.js): queste letture passano da due nomi che lui può ridefinire
+SC.map_pars_fragment += '\n#ifndef LEGGI_N\n#define LEGGI_N( t, u ) texture2D( t, u, nitore )\n#define LEGGI_A( t, u ) texture2D( t, u )\n#endif\n'; SC.normal_fragment_maps = SC.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )', 'LEGGI_N( normalMap, vNormalMapUv )');
+sost('roughnessmap_fragment', 'texture2D( roughnessMap, vRoughnessMapUv )', 'LEGGI_A( roughnessMap, vRoughnessMapUv )'); sost('aomap_fragment', 'texture2D( aoMap, vAoMapUv )', 'LEGGI_A( aoMap, vAoMapUv )');
 const fatti = new WeakMap();
 export function conNitore(renderer, v) { const gl = renderer.getContext(); let usato = false;
   for (const { program, isReady } of renderer.info.programs) { if (!program || !isReady()) continue; let f = fatti.get(program); if (!f) { if (!v) continue; f = { u: gl.getUniformLocation(program, 'nitore'), v: 0 }; fatti.set(program, f); } if (f.v === v) continue; f.v = v; if (f.u) { renderer.state.useProgram(program); gl.uniform1f(f.u, v); usato = true; } }
