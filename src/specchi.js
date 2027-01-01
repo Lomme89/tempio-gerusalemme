@@ -7,7 +7,7 @@ sost('lights_pars_begin', 'uniform bool receiveShadow;', `uniform bool receiveSh
 #ifdef SPECCHI
   uniform highp sampler2D storia; uniform mat4 spM; uniform float spK; uniform vec2 spS;
   vec3 specchia( vec3 ibl, vec3 p, vec3 N, vec3 Nl, vec3 V, float ru ) {
-    float forza = spK * ( 1. - smoothstep( .35, .62, ru ) ); if ( forza <= 0. ) return ibl;
+    float forza = spK * ( 1. - smoothstep( .28, .56, ru ) ); if ( forza <= 0. ) return ibl;
     // Successione R2 sfasata pixel per pixel: a camera ferma i campioni si distribuiscono uniformi e la grana sparisce presto
     vec2 xi = fract( vec2( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ), 43758.5453 * fract( sin( dot( gl_FragCoord.xy, vec2( .129898, .78233 ) ) ) ) ) + spS.x * vec2( .7548777, .5698403 ) ); float x1 = xi.x * .86, x2 = xi.y;
     // Direzione estratta secondo la rugosità (GGX); col lobo ristretto (spS.y): meno grana, e lo stesso aspetto da fermi e in movimento

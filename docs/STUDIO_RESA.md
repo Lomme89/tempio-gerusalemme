@@ -137,3 +137,12 @@ Ogni effetto con il suo interruttore, tempo misurato prima e dopo, pesanti esclu
 - **Riflessi** (`src/specchi.js`, non con `?leggero`): oro e rame riflettono il fotogramma precedente; fuori schermo resta il riflesso della sala. Lobo ristretto apposta, per togliere la grana: riflessi un po' più netti del vero. Le fiamme riflesse sono limitate, perché arrivano già come luce diretta.
 - **Ombre del fuoco e delle lucerne:** 12 passi nella profondità. Proiettano ombra solo le cose inquadrate.
 - **Non misurato:** il guadagno in ms. Qui il disegno è via software e conta quasi solo la geometria: tempi uguali a prima. Serve `?misura` su una scheda vera.
+
+## Finiture dei materiali (1 gennaio 2027)
+
+Tutte in `src/invecchia.js`, spente da `?leggero`.
+- **Pietra, intonaco, terra:** luce diffusa per superfici ruvide EON (Portsmouth, Kutz, Hill 2025, https://arxiv.org/abs/2410.18026). La funzione è quella già inclusa in three 0.188, [letta] nel codice; l'articolo no.
+- **Scintille su oro e rame:** faccette inclinate a caso, grandi almeno un punto dello schermo, che si attenuano con la distanza. L'idea viene da Deliot e Belcour 2023 [ricerca]; qui è una versione molto più semplice, non la loro conta statistica.
+- **Pietra bagnata** attorno al Mare e ai carrelli: più scura, più lucida, liscia dove l'acqua ristagna. Principio da Lagarde, Water drop 3b [ricerca]; i valori sono scelti a occhio.
+- **Penombra:** non serviva. Da fermi il sole viene già spostato entro il suo disco a ogni fotogramma.
+- **Corretto:** mentre le sonde lavorano `n` resta fermo, e con esso il seme casuale: la grana dei riflessi si fissava. Ora il seme avanza sempre.

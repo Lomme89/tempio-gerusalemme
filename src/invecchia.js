@@ -1,5 +1,6 @@
 // Variazione a tre scale per i materiali: macchie larghe, colature e polvere, grana visibile da vicino.
 import * as THREE from 'three';
+import { CUBITO as C } from './geo.js';
 
 // ---- Modifiche comuni agli shader di three
 const SC = THREE.ShaderChunk, sost = (k, a, b) => { if (!SC[k].includes(a)) throw new Error(`shader ${k}: manca "${a.slice(0, 40)}"`); SC[k] = SC[k].replace(a, b); };
@@ -87,12 +88,28 @@ export const RUMORE_CALCOLATO = `
   float N3( vec3 p ){ vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f );
     return mix( mix( mix( H3( i ), H3( i + vec3( 1, 0, 0 ) ), f.x ), mix( H3( i + vec3( 0, 1, 0 ) ), H3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( H3( i + vec3( 0, 0, 1 ) ), H3( i + vec3( 1, 0, 1 ) ), f.x ), mix( H3( i + vec3( 0, 1, 1 ) ), H3( i + 1. ), f.x ), f.y ), f.z ); }`;
 
-// macchie, colature, polvere, grana, onda (ondulazione della lamina), verde (ossido)
+// Finiture spente da ?leggero o da ?senza=: ruvido, bagnato, scintille
+const INDIRIZZO = new URLSearchParams(globalThis.location?.search ?? ''), finitura = n => !INDIRIZZO.has('leggero') && !(INDIRIZZO.get('senza') ?? '').split(',').includes(n);
+const RUVIDO = finitura('ruvido'), SCINTILLE = finitura('scintille'); export const BAGNATO = finitura('bagnato');
+/** Luce diffusa delle superfici ruvide (EON, Portsmouth, Kutz e Hill 2025; la funzione è già in three): verso il sole restano piene fino ai bordi. */
+export const ruvido = (mat, s, quanto) => { if (RUVIDO && s.uniforms.diffuseRoughness) s.uniforms.diffuseRoughness.value = quanto; };
+export const conRuvido = mat => { if (RUVIDO) (mat.defines ??= {}).USE_DIFFUSE_ROUGHNESS = ''; return mat; };
+// Lastricato bagnato: attorno al Mare, dove i sacerdoti si lavano, e ai dieci carrelli, dove si sciacquano le offerte (2 Cronache 4:6). Estensione delle chiazze: ipotesi.
+const c_ = v => (v * C).toFixed(3), BAGNO = `
+  float bagnoM( vec3 p ) {
+    if ( abs( p.y ) > .3 || abs( p.z ) > 32. || abs( p.x - 8. ) > 34. ) return 0.;
+    float i = clamp( floor( ( p.x - ${c_(-35.5)} ) / ${c_(14.1)} + .5 ), 0., 4. ), a = 1. - length( p.xz - vec2( ${c_(67.7)}, ${c_(51.4)} ) ) / 5.6, b = 1. - length( vec2( p.x - ${c_(-35.5)} - i * ${c_(14.1)}, abs( p.z ) - ${c_(46)} ) ) / 2.7;
+    float k = max( a, b ); if ( k < -.5 ) return 0.; float q = k * .95 + ( N3( p * .8 ) * .5 + N3( p * 2.3 + 5. ) * .25 + N3( p * 6.7 ) * .15 + N3( p * 23. ) * .1 - .70 ) * 1.3; return smoothstep( -.12, .22, q ) * .5 + smoothstep( .10, .17, q ) * .5; }`;
+// Metallo lavorato a mano: minuscole facce inclinate a caso, grandi almeno un punto dello schermo. Più facce cadono in un punto, meno si vedono (idea di Deliot e Belcour 2023, qui molto semplificata).
+const FACCETTE = `
+  vec3 caso3( vec3 p ) { uvec3 q = uvec3( ivec3( floor( p ) ) ) * uvec3( 1597334673u, 3812015801u, 2798796415u ); uint n = q.x ^ q.y ^ q.z; n = ( n ^ ( n >> 15 ) ) * 2246822519u; uvec3 r = n * uvec3( 1597334673u, 3812015801u, 2798796415u ); return vec3( r >> 8 ) / 16777215. - .5; }
+  vec3 faccetta( vec3 p, float l ) { vec3 r = caso3( p / ( .0009 * exp2( l ) ) + l * 17. ); return r * ( .35 + 5. * dot( r, r ) ) * exp2( - .55 * l ); }`;
+// macchie, colature, polvere, grana, scint (faccette), onda (ondulazione della lamina), verde (ossido)
 const TIPI = {
   pietra_tempio: { macchie: .20, colature: .30, polvere: .42, grana: .16 }, lastricato: { macchie: .52, colature: 0, polvere: .25, grana: .16 },
   mura: { macchie: .34, colature: .34, polvere: 0, grana: .30 }, muro_casa: { macchie: .30, colature: .34, polvere: .45, grana: .22 }, intonaco: { macchie: .30, colature: .36, polvere: .40, grana: .22 },
   casa: { macchie: .30, colature: .32, polvere: .55, grana: .30 }, cedro: { macchie: .25, colature: .15, polvere: .15, grana: .12 },
-  rame: { macchie: .16, colature: .02, polvere: .16, grana: .05, onda: .02, verde: .05 }, oro: { macchie: .08, colature: 0, polvere: 0, grana: .02, onda: .045 }, oro_intagliato: { macchie: .08, colature: 0, polvere: 0, grana: .02, onda: .03 },
+  rame: { macchie: .16, colature: .02, polvere: .16, grana: .05, scint: .34, onda: .02, verde: .05 }, oro: { macchie: .08, colature: 0, polvere: 0, grana: .02, scint: .26, onda: .045 }, oro_intagliato: { macchie: .08, colature: 0, polvere: 0, grana: .02, scint: .22, onda: .03 },
 };
 // Rilievo in unità UV: altezza della ricetta (m) / lato della texture (m)
 const RILIEVO = { pietra_tempio: .020 / 5, lastricato: .022 / 6, rame: .012 / 1.2, cedro: .012 / 2, casa: .028 / 4, mura: .05 / 7, muro_casa: .022 / 6, intonaco: .035 / 4, oro_intagliato: 0, oro: 0 };
@@ -118,15 +135,15 @@ const parallasse = r => `
   #define vAoMapUv uvP\n`;
 export function invecchia(mat) {
   const t = TIPI[mat.name]; if (!t) return mat;
-  const f = v => Number(v ?? 0).toFixed(4);
-  mat.onBeforeCompile = s => { s.uniforms.rumore3 = RUMORE3;
+  const f = v => Number(v ?? 0).toFixed(4), opaco = !(mat.metalness > .5) && mat.name !== 'cedro', bagna = BAGNATO && mat.name === 'lastricato', scint = SCINTILLE && t.scint; if (opaco) conRuvido(mat);
+  mat.onBeforeCompile = s => { s.uniforms.rumore3 = RUMORE3; if (opaco) ruvido(mat, s, .8);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPm; varying float vYl;').replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 q = vec4( transformed, 1. );
       #ifdef USE_INSTANCING
         q = instanceMatrix * q;
       #endif
       vPm = ( modelMatrix * q ).xyz; vYl = position.y; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vPm; varying float vYl;\n${RUMORE}\nfloat sporcoM, macchiaM;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vPm; varying float vYl;\n${RUMORE}\nfloat sporcoM, macchiaM, acquaM = 0., pozzaM = 0.;${bagna ? BAGNO : ''}${scint ? FACCETTE : ''}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec3 nM = normalize( ( vec4( normalize( vNormal ), 0. ) * viewMatrix ).xyz ); float muroM = 1. - smoothstep( .3, .8, abs( nM.y ) );
         macchiaM = N3( vPm * .11 ) * .5 + N3( vPm * .43 + 7. ) * .3 + N3( vPm * 1.9 + 3. ) * .2;
@@ -138,14 +155,17 @@ export function invecchia(mat) {
         float polvM = ( muroM * step( -4., vYl ) * exp( -max( vYl, 0. ) * 1.15 ) + ( 1. - muroM ) * .45 * smoothstep( .4, .7, macchiaM ) ) * ${f(t.polvere)} * ( .55 + .9 * N3( vPm * 2.3 ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .50, .39, .26 ) * ( .8 + .4 * macchiaM ), clamp( polvM, 0., .75 ) );
         ${t.verde ? `float verdeM = smoothstep( .58, .80, N3( vPm * 5. + 11. ) * .6 + macchiaM * .4 ) * ${f(t.verde)} * 2.; diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .13, .25, .19 ), verdeM );` : 'const float verdeM = 0.;'}
-        sporcoM = clamp( polvM + colaM * ${f(Math.min(.4, (t.colature ?? 0) * 1.6))} + verdeM, 0., 1. );`)
+        sporcoM = clamp( polvM + colaM * ${f(Math.min(.4, (t.colature ?? 0) * 1.6))} + verdeM, 0., 1. );
+        ${bagna ? `acquaM = bagnoM( vPm ) * step( .7, nM.y ); if ( acquaM > 0. ) { pozzaM = smoothstep( .58, .66, .5 + ( .5 - texture2D( roughnessMap, vMapUv ).b ) * .55 + ( N3( vPm * 1.1 + 30. ) * .7 + N3( vPm * 3.7 ) * .3 - .55 ) * .9 ) * smoothstep( .6, .9, acquaM ); diffuseColor.rgb *= mix( vec3( 1. ), vec3( .56, .53, .50 ), acquaM ); }` : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = clamp( roughnessFactor * ( 1. + .55 * ( macchiaM - .5 ) ) + sporcoM * .25, .06, 1. );`)
+        roughnessFactor = clamp( roughnessFactor * ( 1. + .55 * ( macchiaM - .5 ) ) + sporcoM * .25, .06, 1. );${bagna ? ' roughnessFactor = mix( mix( roughnessFactor, .34, acquaM * .8 ), .05, pozzaM );' : ''}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\nmetalnessFactor *= 1. - sporcoM * .8;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float dM = length( vViewPosition ), kM = smoothstep( 16., 2., dM ) * ${f(t.grana)}; const vec2 eM = vec2( .35, 0. );
           if ( kM > .001 ) { vec3 p = vPm * 85.; float a = N3( p ); vec3 g = vec3( N3( p + eM.xyy ), N3( p + eM.yxy ), N3( p + eM.yyx ) ) - a; normal = normalize( normal - kM * 1.6 * ( mat3( viewMatrix ) * g ) ); diffuseColor.rgb *= 1. + ( a - .5 ) * kM * .9; }
-          ${t.onda ? `vec3 p = vPm * 3.7; float a = N3( p ); vec3 g = vec3( N3( p + eM.xyy ), N3( p + eM.yxy ), N3( p + eM.yyx ) ) - a; normal = normalize( normal - ${f(t.onda)} * 4. * ( mat3( viewMatrix ) * g ) );` : ''} }`);
+          ${t.onda ? `vec3 p = vPm * 3.7; float a = N3( p ); vec3 g = vec3( N3( p + eM.xyy ), N3( p + eM.yxy ), N3( p + eM.yyx ) ) - a; normal = normalize( normal - ${f(t.onda)} * 4. * ( mat3( viewMatrix ) * g ) );` : ''}
+          ${scint ? `{ float l = max( 0., log2( length( fwidth( vPm ) ) * 1.1 / .0009 ) ), i = floor( l ), a = ${f(scint)} * smoothstep( 7.5, 4., l ); if ( a > 0. ) { vec3 q = mix( faccetta( vPm, i ), faccetta( vPm, i + 1. ), l - i ) * a; normal = normalize( normal + mat3( viewMatrix ) * q ); roughnessFactor = sqrt( max( roughnessFactor * roughnessFactor - a * a * .25 * exp2( - 1.1 * l ), .0036 ) ); } }` : ''}
+          ${bagna ? 'normal = normalize( mix( normal, normalize( vNormal ) * ( gl_FrontFacing ? 1. : - 1. ), pozzaM * .94 ) );' : ''} }`);
   };
   const rl = RILIEVO[mat.name], prima = mat.onBeforeCompile;
   if (rl) mat.onBeforeCompile = s => { prima(s); s.fragmentShader = s.fragmentShader.replace('void main() {', parallasse(rl) + 'void main() {\n\trilievo();')

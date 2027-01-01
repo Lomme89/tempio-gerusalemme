@@ -128,9 +128,9 @@ export class Resa extends Pass {
     const cam = this.camera, autoC = r.autoClear;
     if (this.n < FERMI) {
       const segue = !this.n && this.tempo, k = this.passi++ % 8 + 1, [jx, jy] = segue ? [halton(k, 2) - .5, halton(k, 3) - .5] : this.tremolio(); cam.clearViewOffset(); this.moto.uniforms.ora.value.copy(cam.projectionMatrix); if (this.n || segue) cam.setViewOffset(this.w, this.hh, jx, jy, this.w, this.hh); else cam.clearViewOffset();
-      this.un.inv.value.copy(cam.projectionMatrixInverse); this.un.seme.value = segue ? k : this.n; this.mix.uniforms.pro.value.copy(cam.projectionMatrix); this.ao.uniforms.scala.value = cam.projectionMatrix.elements[5] / 2;
+      this.un.inv.value.copy(cam.projectionMatrixInverse); const sm = segue ? k : this.passi % 720; /* avanza anche quando n è trattenuto (sonde al lavoro), se no la grana si fissa */ this.un.seme.value = sm; this.mix.uniforms.pro.value.copy(cam.projectionMatrix); this.ao.uniforms.scala.value = cam.projectionMatrix.elements[5] / 2;
       // Riflessi: il fotogramma prima, visto con l'occhio di allora
-      const prima = this.ponte ?? this.h[0].texture; SPECCHI.storia.value = prima; SPECCHI.spK.value = this.visto && this.specchi ? 1 : 0; SPECCHI.spM.value.multiplyMatrices(this.VP, cam.matrixWorld); SPECCHI.spS.value.set(segue ? k : this.n, .4);
+      const prima = this.ponte ?? this.h[0].texture; SPECCHI.storia.value = prima; SPECCHI.spK.value = this.visto && this.specchi ? 1 : 0; SPECCHI.spM.value.multiplyMatrices(this.VP, cam.matrixWorld); SPECCHI.spS.value.set(sm, .4);
       r.setRenderTarget(this.rs); r.clear(); r.render(this.scena, cam); SPECCHI.spK.value = 0;
       const mosso = !this.n, dove = mosso ? this.rm : this.ra; [this.ao.uniforms.fette.value, this.ao.uniforms.passi.value] = mosso ? this.campioni.mosso : this.campioni.fermo; this.passo(r, this.geo, this.rg); this.mix.uniforms.ao.value = dove.texture; this.mix.uniforms.pxAo.value.copy(this.un.px.value).multiplyScalar(mosso ? 2 : 1); this.passo(r, this.ao, dove);
       this.mix.uniforms.mondo.value.copy(cam.matrixWorld); this.mix.uniforms.occhioY.value = cam.position.y; if (this.mix.uniforms.quantoRaggi.value > 0) this.passo(r, this.fasci, this.rv); this.passo(r, this.mix, this.rc);

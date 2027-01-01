@@ -29,6 +29,7 @@ import { creaFumo } from './fumo.js';
 import { NOTTE, astri, cieloNotturno, creaStelle, mappaLucerne } from './notte.js';
 import { raggiIn } from './raggi.js';
 import { specchianti } from './specchi.js';
+import { BAGNATO } from './invecchia.js';
 import { creaRitmo } from './ritmo.js';
 import { SALE } from './reggia-pianta.js';
 import { aggiornaSchiere, perCompilare, tutteInOmbra, tutte as schiere, rifai } from './schiera.js';
@@ -143,7 +144,7 @@ sonde = creaSonde(renderer, scena, () => {
   for (const m of citta.minori) m.visible = true; for (const m of minuti) m.visible = true;
   citta.case.visible = $('#case').getAttribute('aria-pressed') === 'true'; persone.visible = suoloVivo.gruppo.visible = true; arredi.visible = citta.case.visible; cielo.material.uniforms.showSunDisc.value = 1; cielo.material.uniforms.grigio.value = 0; renderer.shadowMap.needsUpdate = true;
 });
-if (!leggero && !senza.has('specchi')) specchianti([...new Set([M.oro, M.intaglio, M.oroC, M.intaglioC, M.oroV, M.oroR, M.rame].filter(Boolean))]);
+if (!leggero && !senza.has('specchi')) specchianti([...new Set([M.oro, M.intaglio, M.oroC, M.intaglioC, M.oroV, M.oroR, M.rame, BAGNATO && M.lastre].filter(Boolean))]);
 // Tutti gli shader insieme e nello stato definitivo (sonde già presenti): il driver li compila in parallelo
 const bersaglio = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); aggiornaOmbra(new THREE.Vector3(), 60);
 await avanza(1.01, 'Accendo la luce del mattino');
