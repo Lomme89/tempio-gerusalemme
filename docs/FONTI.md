@@ -38,6 +38,7 @@ Tessere altimetriche pubbliche "Terrarium" (AWS Terrain Tiles), livello 14, circ
 - Il tempio è posto alla Cupola della Roccia, che WOL indica come luogo probabile.
 - Forma esatta del cortile interno, sale da pranzo, scale esterne, altezza del podio.
 - Aspetto dei palazzi: la Bibbia dà le dimensioni di due soli edifici.
+- Lastricato bagnato attorno al Mare e ai carrelli: la Bibbia dice che i sacerdoti si lavavano al Mare e che nelle conche si sciacquavano le offerte (2Cr 4:6); le chiazze a terra e la loro estensione sono una deduzione.
 - Scala della porta est del grande cortile: ipotesi, serve a colmare il dislivello col terreno.
 - Rete stradale: ipotesi. La cartina WOL segna mura, porte, palazzi e scalinata, ma nessuna strada. Quei punti sono fissi (`src/pianta.js`); gli assi li uniscono col percorso meno faticoso sul rilievo, le vie minori seguono i pendii e i vicoli a gradini le collegano (`src/strade.js`). I nomi delle vie sono nostri.
 - Case, cortili, tende, torri e merli: riempimento illustrativo. Dei palazzi sono bibliche le pietre squadrate con i corsi di cedro (1Re 7:9-12); finestre, portici e merli sono illustrativi. Le case si nascondono con il comando "Case".
