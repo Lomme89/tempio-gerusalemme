@@ -61,6 +61,32 @@ class Cosa:
     def palla(s, mat, c, r, col, n=8, sch=1., T=None, picciolo=0.):
         pr = [(max(1e-4, r * math.sin(math.pi * i / (n // 2 + 1))), -r * sch * math.cos(math.pi * i / (n // 2 + 1)) + (picciolo * r if i == n // 2 + 1 else 0)) for i in range(n // 2 + 2)]; R = M.Translation(V(c)) @ Euler((u_(-.6, .6), u_(-.6, .6), u_(0, 6))).to_matrix().to_4x4(); return s.tornio(mat, pr, n, col, (T @ R) if T else R, .03, u_(0, 9))
 
+# ---- frutta e pane posati con la fisica: cadono davvero nei piatti (corpi rigidi di Blender), nel modello resta solo la posa finale
+K_ = 10  # il motore lavora male sotto i 5 cm: si simula dieci volte più grande, con la gravità in proporzione
+def posa(fermi, corpi, nodi=(), fotogrammi=230):
+    """fermi: [(Cosa)]; corpi: [(punti, matrice, massa)], giunti `nodi`: [(i, j, punto)]. Restituisce le matrici a riposo."""
+    sc = bpy.data.scenes.new('fisica') # scena a parte, buttata via alla fine: nella principale il mondo fisico lascia il grafo sporco e Blender cade
+    with bpy.context.temp_override(scene=sc, view_layer=sc.view_layers[0]): bpy.ops.rigidbody.world_add()
+    w = sc.rigidbody_world; W = bpy.data.collections.new('fisica'); J = bpy.data.collections.new('giunti'); [sc.collection.children.link(c) for c in (W, J)]
+    w.collection = W; w.constraints = J; w.substeps_per_frame = 24; w.solver_iterations = 40; w.point_cache.frame_start = 1; w.point_cache.frame_end = fotogrammi; sc.gravity = (0, 0, -9.81 * K_); sc.frame_set(1)
+    def nuovo(v, f, T):
+        me = bpy.data.meshes.new('f'); me.from_pydata([V(q) * K_ for q in v], [], f); o = bpy.data.objects.new('f', me); T = M(T); T.translation *= K_; o.matrix_world = T; W.objects.link(o); return o
+    for c in fermi:
+        for m in c.p.values(): o = nuovo(m[0], m[1], M()); r = o.rigid_body; r.type = 'PASSIVE'; r.collision_shape = 'MESH'; r.friction = .7; r.use_margin = True; r.collision_margin = .004
+    O = []
+    for v, T, massa in corpi:
+        bm = bmesh.new(); [bm.verts.new(q) for q in v]; bmesh.ops.convex_hull(bm, input=bm.verts); bmesh.ops.delete(bm, geom=[q for q in bm.verts if not q.link_faces], context='VERTS'); bm.verts.index_update(); o = nuovo([q.co.copy() for q in bm.verts], [[q.index for q in f.verts] for f in bm.faces], T); bm.free()
+        r = o.rigid_body; r.type = 'ACTIVE'; r.mass = massa; r.collision_shape = 'CONVEX_HULL'; r.friction = .75; r.restitution = .05; r.linear_damping = .35; r.angular_damping = .45; r.use_margin = True; r.collision_margin = .004; O.append(o)
+    for i, j, q in nodi:
+        e = bpy.data.objects.new('g', None); e.location = V(q) * K_; J.objects.link(e); c = e.rigid_body_constraint; c.type = 'POINT'; c.object1, c.object2 = O[i], O[j]; c.disable_collisions = True
+    for k in range(1, fotogrammi + 1): sc.frame_set(k); dg = sc.view_layers[0].depsgraph; P0 = [o.evaluated_get(dg).matrix_world.translation.copy() for o in O] if k == fotogrammi - 12 else (P0 if k > fotogrammi - 12 else None)
+    R = []; moto = 0
+    for o, a in zip(O, P0): T = o.evaluated_get(dg).matrix_world.copy(); moto = max(moto, (T.translation - a).length / K_); T.translation /= K_; R.append(T)
+    print('FISICA', len(corpi), 'corpi, moto residuo mm', round(moto * 1000, 2)); bpy.data.scenes.remove(sc); [bpy.data.objects.remove(o) for c in (W, J) for o in list(c.objects)]; [bpy.data.collections.remove(c) for c in (W, J)]; return R
+sfera_ = lambda c, r, n=10, sz=1.: [(c[0] + r * math.sin(a) * math.cos(b), c[1] + r * math.sin(a) * math.sin(b), c[2] + r * sz * math.cos(a)) for a in np.linspace(.0, math.pi, n) for b in np.linspace(0, TAU, n * 2, endpoint=False)]
+def melagrana(s, T, r, c=None): # con la coroncina del calice
+    c = c or (.17 + .09 * (r * 977 % 1), .030, .020); s.tornio('frutta', [(max(1e-4, r * math.sin(math.pi * j / 7)), -r * .93 * math.cos(math.pi * j / 7)) for j in range(8)], 12, c, T, 0); s.tornio('frutta', [(r * .22, r * .80), (r * .24, r * 1.02), (r * .40, r * 1.26), (r * .30, r * 1.20), (r * .05, r * .95)], 6, tuple(q * .8 for q in c), T, 0)
+
 # ---- vasi: profili (raggio, altezza) presi dalle sagome
 fumo = lambda k, z0=0., z1=.25: (lambda p: tuple(1 - k * (1 - liscia(z0, z1, p.z)) for _ in range(3)))
 def giara(s, H, prof, T=None, manici=(), col=(1, 1, 1), seg=28, anelli=(), bande=(), bocca=.012, mat='coccio'):
@@ -99,9 +125,16 @@ def mucchio(s, R, z, h, r, n, col, mat='frutta', sch=1., seg=8, pic=0.):
     s.tornio(mat, [(R * 1.02, z), (R * .5, z + h * .72), (.001, z + h * .95)], 14, tuple(c * .35 for c in col(0)), None, .0)
     for i in range(n):
         q = (i + .5) / n; d = R * .92 * math.sqrt(q); a = i * 2.39996 + u_(-.2, .2); s.palla(mat, (d * math.cos(a), d * math.sin(a), z + h * (1 - (d / R) ** 2) + r * .25), r * u_(.85, 1.12), col(i), seg, sch, None, pic)
+def versa(s, R, z, h, r, n, col, sch=1., seg=10, fondo=.98, strato=7, largo=.62, corona=False): # come mucchio, ma la frutta è rovesciata davvero nella cesta e si ferma dove vuole; quella caduta fuori si toglie
+    s.tornio('frutta', [(R * fondo, z), (R * .5, z + h * .55), (.001, z + h * .7)], 14, tuple(c * .35 for c in col(0)), None, .0); fermi = Cosa(); fermi.p = {m: list(c) for m, c in s.p.items()}; fermi.add('terra', [(-2, -2, 0), (2, -2, 0), (2, 2, 0), (-2, 2, 0)], [(0, 1, 2, 3)], [(0, 0)] * 4); C, D, k, dentro = [], [], seg // 2 + 1, 0
+    for i in range(n):
+        q = r * u_(.85, 1.12); g = i // strato; a = i * 2.39996; d = R * largo * math.sqrt((i % strato + .5) / strato); C.append((sfera_((0, 0, 0), q, 9, sch) + ([(q * .36 * math.cos(b), q * .36 * math.sin(b), q * 1.24) for b in np.linspace(0, TAU, 6, endpoint=False)] if corona else []), M.Translation((d * math.cos(a), d * math.sin(a), z + h + r * 1.5 + g * r * 2.1)) @ M.Rotation(u_(-1.5, 1.5), 4, 'X') @ M.Rotation(u_(-1.5, 1.5), 4, 'Y'), q)); D.append(q)
+    for T, q, i in zip(posa([fermi], C), D, range(n)):
+        if T.translation.z > z and math.hypot(*T.translation.xy) < R * 1.15: dentro += 1; melagrana(s, T, q, col(i)) if corona else s.tornio('frutta', [(max(1e-4, q * math.sin(math.pi * j / k)), -q * sch * math.cos(math.pi * j / k)) for j in range(k + 1)], seg, col(i), T, 0)
+    print('NELLA CESTA', dentro, 'su', n)
 def melagrane(s):
-    cesta(s, .17, .27, .15); mucchio(s, .24, .085, .11, .050, 34, lambda i: misto((.30, .010, .012), (.42, .06, .02), rnd.random() ** 2), seg=12, pic=.13)
-def fichi(s): cesta(s, .15, .23, .17); mucchio(s, .20, .13, .08, .029, 85, lambda i: misto((.17, .085, .035), (.32, .19, .085), rnd.random()), sch=.62, seg=8)
+    cesta(s, .17, .27, .15); versa(s, .24, .060, .09, .045, 40, lambda i: misto((.30, .010, .012), (.42, .06, .02), rnd.random() ** 2), sch=.93, fondo=.84, strato=5, largo=.55, corona=True)
+def fichi(s): cesta(s, .15, .23, .17); versa(s, .20, .105, .06, .029, 85, lambda i: misto((.17, .085, .035), (.32, .19, .085), rnd.random()), sch=.62, seg=8)
 def olive(s): cesta(s, .15, .25, .12); mucchio(s, .22, .085, .06, .0145, 230, lambda i: misto((.16, .17, .035), (.055, .03, .045), rnd.random() > .6), sch=1.35, seg=6)
 def grano(s, R, z, h, n):
     s.tornio('grano', [(R * q, z + h * (1 - q * q)) for q in (1., .75, .5, .25)] + [(.001, z + h)], 20, (.50, .33, .13), None, .01)

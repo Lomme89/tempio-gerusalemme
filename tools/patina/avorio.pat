@@ -1,4 +1,4 @@
-# Avorio intagliato (1Re 10:18; Sl 45:8; 1Re 22:39), fasce di palmette e fiori di loto come negli avori levantini di Nimrud e Samaria. 0,30 m, due registri.
+# Avorio intagliato (1Re 10:18; Sl 45:8; 1Re 22:39), un registro di rosette, come negli intarsi trovati a Gerusalemme (Givati), e uno di palmette, come negli avori levantini di Nimrud e Samaria. 0,30 m, due registri.
 @pixel(units=100, out="high fondo")
 def fregio(x, y):
     yy = mod(y, 50)
@@ -8,16 +8,24 @@ def fregio(x, y):
     h = max(h, 0.9 * (1 - smoothstep(filo, 2.6, 3.4)))    # listelli fra i registri
     perla = sqrt((mod(x, 5) - 2.5) * (mod(x, 5) - 2.5) + (min(abs(yy - 6.3), abs(yy - 43.7))) * (min(abs(yy - 6.3), abs(yy - 43.7))))
     h = max(h, 0.25 + 0.5 * sqrt(max(0, 1 - perla * perla / 3.2)))
+    palma = h
     for i in range(7):                                    # palmetta: sette foglie dal calice
         a = (i - 3) * 0.42
         lungo = 20 - 1.3 * abs(i - 3)
         d, t = line(xx, yy, 0, 33, sin(a) * lungo * 0.62, 33 - cos(a) * lungo)
         largo = 0.5 + 1.9 * sqrt(sin(3.1416 * clamp(t * 0.9 + 0.08, 0, 1)))
-        h = max(h, 0.25 + 0.55 * (1 - smoothstep(d, largo - 0.8, largo)) * (1 - 0.35 * (1 - smoothstep(d, 0.1, 0.55))))
+        palma = max(palma, 0.25 + 0.55 * (1 - smoothstep(d, largo - 0.8, largo)) * (1 - 0.35 * (1 - smoothstep(d, 0.1, 0.55))))
     for s in [-1, 1]:                                     # volute ai lati del calice
         r = sqrt((xx - s * 5.6) * (xx - s * 5.6) + (yy - 35.5) * (yy - 35.5))
-        h = max(h, 0.25 + 0.55 * (1 - smoothstep(abs(r - 2.9), 0.7, 1.3)))
-        h = max(h, 0.25 + 0.55 * (1 - smoothstep(r, 0.9, 1.4)))
+        palma = max(palma, 0.25 + 0.55 * (1 - smoothstep(abs(r - 2.9), 0.7, 1.3)))
+        palma = max(palma, 0.25 + 0.55 * (1 - smoothstep(r, 0.9, 1.4)))
+    rr = sqrt(xx * xx + (yy - 25) * (yy - 25))             # rosetta a dodici petali nel suo cerchio
+    an = mod(atan2(yy - 25, xx), 0.5236) - 0.2618
+    fuori = abs(rr * sin(an)) - min(0.215 * rr, 0.9 * sqrt(max(0, 9.9 - rr)) + 0.1)
+    rosa = max(h, 0.25 + 0.5 * (1 - smoothstep(fuori, -0.25, 0.25)) * smoothstep(rr, 2.4, 3.0) * (1 - smoothstep(rr, 9.3, 9.9)))
+    rosa = max(rosa, 0.25 + 0.55 * (1 - smoothstep(rr, 1.5, 2.1)))
+    rosa = max(rosa, 0.25 + 0.5 * (1 - smoothstep(abs(rr - 11), 0.4, 0.8)))
+    h = mix(palma, rosa, step(50, y))
     return h, 1 - smoothstep(h, 0.26, 0.4)
 f = fregio()
 fibra = aniso_noise(scale=(60, 4), octaves=4, seed=2)
