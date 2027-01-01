@@ -1,5 +1,5 @@
 // Persone: sacerdoti nel cortile interno, gente comune nel grande cortile e per le vie.
-// Dodici figure (tools/blender/persone.py), ognuna in due versioni: da vicino volto variabile, SSS e ciocche; da lontano ridotta.
+// Diciotto figure (tools/blender/persone.py), ognuna in due versioni: da vicino volto variabile, SSS e ciocche; da lontano ridotta.
 import { CORTE } from './reggia-pianta.js';
 import * as THREE from 'three';
 import { carica } from './modelli.js';
@@ -12,7 +12,9 @@ import { quota } from './terreno.js';
 import { canale, vasche, distVasca } from './pianta.js';
 import { suoloTempio, istanze } from './tempio.js';
 import { CUBITO as C, GRANDE_CORTILE as G, Y_GRANDE_CORTILE as YG } from './geo.js';
-const VICINO = 12, MAXV = 3, base = import.meta.env.BASE_URL + 'modelli/persone/', SEDILE = .43;
+const VICINO = 12, MAXV = 3, base = import.meta.env.BASE_URL + 'modelli/persone/', SEDILE = .43, SEDUTI = ['seduto', 'vasaio', 'mercante'];
+/** Chi lavora ha corpo e volto di un'altra figura: le ciocche sono le stesse, la pelle no (il suo atlante tiene solo le parti scoperte). Sono pochi: niente impostor, la versione media arriva a 150 m. */
+const VOLTO = { macinatrice: 'donna_b', tessitrice: 'donna_a', vasaio: 'seduto', mercante: 'anziano', pastore: 'uomo_b', guardia: 'uomo_c' };
 let seme = 77; const rnd = () => (seme = (seme * 16807) % 2147483647) / 2147483647, scegli = l => l[Math.floor(rnd() * l.length)];
 const LANA = [0xa8906c, 0x8c5a40, 0x6b7180, 0xb9a27a, 0x7a6a4a, 0x9a4f3c, 0xc9b999, 0x5f6b58, 0x7d4a45, 0x54606e, 0xb58a52], LINO = [0xd9cdb4, 0xcdbd9c, 0xe0d6c2, 0xbfae8c, 0xb8a27c, 0xa99a80], RIGHE = [0x5a2f26, 0x2f3d5c, 0x3e3226, 0xe6dcc6, 0x6a5a2c, 0x43523f];
 // Stoffa: trama tessuta, righe diverse per persona, peluria che schiarisce i bordi
@@ -112,7 +114,7 @@ function sguardo(geo) {
     for (const p of q) { const d = new THREE.Vector3(p[0] - c[0], p[1] - c[1], p[2] - c[2]).normalize(); d.toArray(dir, p[3] * 3); a.toArray(asse, p[3] * 3); } }
   geo.setAttribute('occhio', new THREE.BufferAttribute(dir, 3)); geo.setAttribute('asse', new THREE.BufferAttribute(asse, 3)); geo.userData.assi = assi;
 }
-function elenco(vie, piazze) {
+function elenco(vie, piazze, cortili, pascoli) {
   const l = [], gente = (t, x, z, r) => { const y = x > G.x0 && x < G.x1 && z > G.z0 && z < G.z1 ? YG + .1 : quota(x, z) + .14, s = /bamb/.test(t) ? .86 + rnd() * .2 : .95 + rnd() * .09; l.push({ t, x, y, z, r, s, tun: new THREE.Color(rnd() < .55 ? scegli(LINO) : scegli(LANA)), man: new THREE.Color(scegli(LANA)), riga: rnd() < .45 ? [...new THREE.Color(scegli(RIGHE)).toArray(), 5 + rnd() * 9] : [0, 0, 0, 0], rigaT: rnd() < .15 ? [...new THREE.Color(scegli(RIGHE)).toArray(), 6 + rnd() * 6] : [0, 0, 0, 0], v: Array.from({ length: 5 }, () => rnd() * 1.5 - .6), k: .82 + rnd() * .3 }); };
   const sac = [[62, 20, 2], [64, 22, -1], [76, -22, .5], [20, 56, 3], [118, 12, -1.6], [119, 15, -1.9], [140, -30, 1], [143, -28, -2], [150, 40, 2.4], [70, -48, .8], [96.6, 34, Math.PI], [80, 30, 1.2], [58, 44, 2.2], [40, 38, 0], [112, 30, -2.4], [96, 58, Math.PI], [132, 0, -Math.PI / 2], [96, 12, Math.PI], [120, -8, -1.7]];
   for (const [t, x, z, r, y] of CORTE) { gente(t, x, z, r); if (y !== undefined) l.at(-1).y = y; } // guardie e servitori dei palazzi
@@ -126,21 +128,26 @@ function elenco(vie, piazze) {
   const verso = (t, x, z, X, Z) => gente(t, x, z, Math.atan2(X - x, Z - z)), riva = (t, s, d, giro = 0) => { const c = canale.reduce((a, b) => Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a), k = Math.sign(d) * c.w + d; verso(t, c.x + c.nx * k, c.z + c.nz * k, c.x + Math.sin(giro), c.z + Math.cos(giro)); };
   if (canale.length) { riva('donna_a', 6.4, 1.0); riva('donna_b', 8.6, 1.3, 2); riva('bambina', 9.8, 1.2); riva('donna_c', 14, -1.5, 4); riva('uomo_b', 47, 1.4); riva('bambino', 118, 1.0); riva('anziano', 120, 1.6, 1); riva('donna_a', 190, 1.2);
     const [p, w] = vasche, orlo = (v, a, m) => { let r = .5; while (distVasca(v, v.cx + Math.cos(a) * r, v.cz + Math.sin(a) * r) < m) r += .1; return [v.cx + Math.cos(a) * r, v.cz + Math.sin(a) * r]; }; for (const [t, a] of [['donna_a', .55], ['donna_b', .66], ['bambino', .70], ['uomo_a', 2.6], ['uomo_c', 2.66], ['donna_c', -1.2]]) verso(t, ...orlo(p, a, 1.9), p.cx, p.cz); for (const [t, a] of [['donna_a', .4], ['uomo_b', 2.1], ['donna_b', 4.4]]) verso(t, ...orlo(w, a, 1.15), w.cx, w.cz); }
+  // Nei cortili si macina, si tesse, si modella l'argilla (Eso 11:5; Pr 31:13, 19; Ger 18:3, 4); sui pendii i pastori (1Sa 17:34)
+  const basse = new Set([...cortili].sort((a, b) => b.z - a.z).slice(0, 3)); // vasai verso la valle di Innom (Ger 19:2)
+  cortili.forEach((q, i) => { q.lavoro = basse.has(q) ? 'vasaio' : i % 2 ? 'tessitrice' : 'macinatrice'; const c = Math.cos(q.r), s = Math.sin(q.r), qui = (t, u, w, r) => gente(t, q.x + u * c + w * s, q.z - u * s + w * c, q.r + r), [u, w, r] = { vasaio: [0, .1, 0], macinatrice: [.55, .2, -Math.PI / 2], tessitrice: [1.6, -1.58, Math.PI] }[q.lavoro]; qui(q.lavoro, u, w, r); l.at(-1).s = 1; });
+  for (const { x, z, nx, nz, tx, tz } of piazze) gente('mercante', x + tx * 7 + nx * 7.45, z + tz * 7 + nz * 7.45, Math.atan2(nx, nz)); // dietro la stuoia, con la bilancia (Le 19:36; Ne 13:15)
+  for (const [x, z, n] of pascoli) { const a = rnd() * 6.28, d = 3 + n * .3; gente('pastore', x + Math.cos(a) * d, z + Math.sin(a) * d, Math.atan2(-Math.cos(a), -Math.sin(a))); }
   return l;
 }
 /** Misure del telo steso (dalle uv, in metri), per disegnare il bordo nello shader: lunghezza, mezza larghezza, 1 = manto e 2 = velo. */
-const VELO = new Set(['donna_a', 'donna_b', 'donna_c']);
+const VELO = new Set(['donna_a', 'donna_b', 'donna_c', 'macinatrice', 'tessitrice']);
 function lembo(geo, velo) { const u = geo.attributes.uv, c = geo.attributes.color; let L = 0, W = 0; for (let i = 0; i < u.count; i++) { L = Math.max(L, u.getX(i)); W = Math.max(W, Math.abs(u.getY(i))); } if (c) for (let i = 0; i < c.count; i++) c.setXYZ(i, 1, 1, 1); return [L, W, velo ? 2 : 1]; }
 /** Posa i piedi su ciò che si vede davvero: strada, gradini o terreno. */
 function appoggia(l, quote, case_) {
   const inv = case_.map(c => [c.m.elements[12], c.m.elements[14], c.m.clone().invert()]), v = new THREE.Vector3();
   for (const p of l) { if (p.t.startsWith('sac')) continue; p.y = quote(p.x, p.z, p.y + 1.2) ?? p.y; p.via = inv.some(([x, z, m]) => Math.abs(x - p.x) < 6 && Math.abs(z - p.z) < 6 && (v.set(p.x, p.y, p.z).applyMatrix4(m), Math.abs(v.x) < 3.85 && v.z > -4 && v.z < 3.6)); }
 }
-export async function creaPersone(vie = [], quote = () => null, case_ = [], piazze = []) {
-  const g = new THREE.Group(), tutti = elenco(vie, piazze); appoggia(tutti, quote, case_); const l = tutti.filter(p => !p.via), tipi = [...new Set(l.map(p => p.t))], panno = stoffa(), piatto = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide, name: 'cose' }), Z = new THREE.Matrix4().makeScale(0, 0, 0), gruppi = [];
+export async function creaPersone(vie = [], quote = () => null, case_ = [], piazze = [], cortili = [], pascoli = []) {
+  const g = new THREE.Group(), tutti = elenco(vie, piazze, cortili, pascoli); appoggia(tutti, quote, case_); const l = tutti.filter(p => !p.via), tipi = [...new Set(l.map(p => p.t))], panno = stoffa(), piatto = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide, name: 'cose' }), Z = new THREE.Matrix4().makeScale(0, 0, 0), gruppi = [];
   const img = n => texturaViva('modelli/persone/' + n, { srgb: true, ripeti: false, aniso: 4 });
   await Promise.all(tipi.map(async t => {
-    const [{ scene }, tp, tc, atl] = await Promise.all([carica('persone/' + t), img(t + '_pelle'), img(t + '_pelo'), atlanti()]), q = l.filter(p => p.t === t), nodi = []; scene.traverse(o => { if (o.isMesh) nodi.push([o.name.replace(/_\d+$/, ''), o.geometry]); }); const nodo = n => nodi.find(q => q[0] === n)?.[1]; segui(nodo('pelo'), nodo('pelle')); sguardo(nodo('pelle')); versi(nodo('pelo')); // una maglia con due materiali arriva in due pezzi con lo stesso nome
+    const [{ scene }, tp, tc, atl] = await Promise.all([carica('persone/' + t), img(t + '_pelle'), img((VOLTO[t] ?? t) + '_pelo'), atlanti()]), q = l.filter(p => p.t === t), nodi = []; scene.traverse(o => { if (o.isMesh) nodi.push([o.name.replace(/_\d+$/, ''), o.geometry]); }); const nodo = n => nodi.find(q => q[0] === n)?.[1]; segui(nodo('pelo'), nodo('pelle')); sguardo(nodo('pelle')); versi(nodo('pelo')); // una maglia con due materiali arriva in due pezzi con lo stesso nome
     const cute = pelle({ map: tp }), pelo = peli(tc), vic = [], lon = [], n = Math.min(MAXV, q.length); trama(piatto);
     for (const p of q) p.m = new THREE.Matrix4().makeRotationY(p.r).scale(new THREE.Vector3(p.s, p.s, p.s)).setPosition(p.x, p.y, p.z);
     for (const [nome, geo] of nodi) { if (/_[lx]$/.test(nome)) continue;
@@ -152,11 +159,11 @@ export async function creaPersone(vie = [], quote = () => null, case_ = [], piaz
     // Lontane: abiti con le loro righe fino a 45 m, poi sagome di un centinaio di triangoli
     const { mm, centri } = prepara(q, p => p.m, 1.1, .9), tinte = u => Float32Array.from(q.flatMap(p => (u === 'tunica' ? p.tun : u === 'mantello' ? p.man : u === 'pelle' ? new THREE.Color(p.k, p.k, p.k) : new THREE.Color(1, 1, 1)).toArray())), parti = f => nodi.filter(([n]) => n.endsWith(f)).map(([n, geo]) => { const u = n.replace(/_[lx]$/, ''), stoffa_ = f === '_l' && (u === 'tunica' || u === 'mantello'), lem = stoffa_ && (u === 'mantello' ? lembo(geo, VELO.has(t)) : [0, 0, 0]); if (!stoffa_ && u === 'mantello') lembo(geo, false);
       return [geo, stoffa_ ? panno : piatto, { nome: n, colori: tinte(u), extra: stoffa_ ? { riga: [Float32Array.from(q.flatMap(p => u === 'tunica' ? p.rigaT : p.riga)), 4], lembo: [Float32Array.from(q.flatMap(() => lem)), 3] } : {} }]; });
-    iscrivi('persone', t, vic.filter(i => i.userData.tipo && !/_l$/.test(i.name)).map(i => [i.geometry, i.material, { tunica: 1, mantello: 2, pelle: 3 }[i.userData.tipo] ?? 0]));
+    if (!VOLTO[t]) iscrivi('persone', t, vic.filter(i => i.userData.tipo && !/_l$/.test(i.name)).map(i => [i.geometry, i.material, { tunica: 1, mantello: 2, pelle: 3 }[i.userData.tipo] ?? 0]));
     // Nell'impostor le righe della stoffa, più sottili di un pixel, diventano la loro tinta media
     const media = (c, r) => r[3] > 0 ? c.clone().lerp(new THREE.Color(r[0], r[1], r[2]), .17) : c, sagoma = parte(atl, t, { colori: Float32Array.from(q.flatMap(p => media(p.tun, p.rigaT).toArray())), extra: { manto: [Float32Array.from(q.flatMap(p => media(p.man, p.riga).toArray())), 3], incarnato: [Float32Array.from(q.map(p => p.k)), 1] } }) ?? parti('_x');
-    lon.push(new Schiera(g, { mm, centri, gradi: [{ fino: atl.sfere[t] ? 42 : 60, parti: parti('_l') }, { fino: 900, parti: sagoma }] })); for (const i of vic) { i.count = 0; i.visible = false; } gruppi.push({ q, vic, lon, veste, dentro: '' });
-    if (t === 'seduto') { const s = istanze(new THREE.BoxGeometry(.52, SEDILE, .4).translate(0, SEDILE / 2, -.06), M.casa, q.map(p => p.m)); g.add(s); }
+    lon.push(new Schiera(g, { mm, centri, gradi: [{ fino: atl.sfere[t] ? 42 : VOLTO[t] ? 150 : 60, parti: parti('_l') }, { fino: 900, parti: sagoma }] })); for (const i of vic) { i.count = 0; i.visible = false; } gruppi.push({ q, vic, lon, veste, dentro: '' });
+    if (SEDUTI.includes(t)) { const s = istanze(new THREE.BoxGeometry(.52, SEDILE, .4).translate(0, SEDILE / 2, -.06), M.casa, q.map(p => p.m)); g.add(s); }
   }));
   g.userData.aggiorna = c => { // le figure entro 15 m passano alla versione completa
     let cambia = false;

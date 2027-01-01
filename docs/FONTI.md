@@ -62,9 +62,33 @@ Da WOL (in sintesi):
 
 Illustrativo, senza fonte: i lineamenti (gli ebrei non lasciarono monumenti con la propria immagine, 1200000590), la carnagione, i colori precisi, le pose, il numero e la posizione delle persone, il velo così frequente fra le donne, i piedi scalzi dei sacerdoti.
 
+### Pose e mani
+
+Ogni braccio parte dalla presa: si decide dove la mano tocca l'oggetto e da lì si ricavano polso, gomito e spalla (`tools/blender/ossa.py`).
+- Dita: le falangi si piegano insieme. Uno studio su cadaveri misura circa 0,7 gradi alla terza articolazione per ogni grado alla seconda, con ampia variabilità (0,692 ± 0,358): J Orthop Surg Res 2008, 3:27, https://link.springer.com/doi/10.1186/1749-799X-3-27 (letto nel riassunto del motore di ricerca).
+- Mani a riposo: morbide e piegate dal proprio peso, idea da Neff e Seidel, *Modeling Relaxed Hand Shape for Character Animation*, AMDO 2006, https://www.cs.ucdavis.edu/~neff/papers/amdo.html (letto il riassunto; il loro modello fisico non è riprodotto).
+- Presa: ogni dito si chiude finché tocca l'oggetto; il pollice si oppone. Tecnica comune dell'animazione, come la torsione distribuita lungo l'avambraccio e la catena a due ossa per il braccio.
+- Limiti degli angoli di gomito, polso e avambraccio: valori di buon senso scelti da noi, usati solo come avviso.
+
+Gesti e mestieri da WOL e dalla Bibbia:
+
+| Figura | Dato seguito | Illustrativo |
+|---|---|---|
+| Donna con la giara | sulla spalla (Ge 24:15, 45) | forma della giara |
+| Uomo col sacco | Ge 42:25-27 | sacco sulla spalla |
+| Anziano | bastone in mano (Zac 8:4) | |
+| Seduto alla porta | Ru 4:1, 2 | |
+| Sacerdoti | legna e bacini per l'altare (Le 1:5, 7; 6:12) | fattura degli oggetti |
+| Macinatrice | macina a sella: in ginocchio dietro la pietra, tenuta con tutt'e due le mani; lavoro quotidiano delle donne (1200003060; Eso 11:5; Isa 47:1, 2) | una per cortile |
+| Vasaio | seduto al tornio, vaso formato con le mani (1200003537; Ger 18:3, 4) | il tornio a due ruote è detto un'aggiunta successiva: al tempo di Salomone è un'ipotesi. Vicino alla valle di Innom per Ger 19:2 |
+| Tessitrice | la donna che lavora lana e lino (Pr 31:13, 19) | telaio verticale a pesi, gesto delle mani |
+| Mercante | bilancia a due piatti appesa a una corda (1200003850; Le 19:36; Pr 11:1) | argento e peso di pietra sui piatti |
+| Pastore | verga, veste in cui avvolgersi (1200004016; 1Sa 17:34, 40; Sl 23:4) | un pastore per gregge |
+| Guardia | guardia del re (2Sa 23:23); guardie alla porta con scudi di rame sotto Roboamo, al posto di quelli d'oro di Salomone (1Re 14:26-28) | scudo di cuoio con umbone, lancia, abito |
+
 ## Risorse tecniche
 
-- Corpi, volti, pelli, occhi, capelli e base delle barbe: MPFB 2.0.18 / MakeHuman, pacchetti "system assets", "skins02" e "bodyparts05" (CC0). Il programma MPFB è GPL e non è incluso nel progetto.
+- Corpi, volti, pelli, occhi, capelli e base delle barbe: MPFB 2.0.18 (2.0.19 per le pose attuali) / MakeHuman, pacchetti "system assets", "skins02" e "bodyparts05" (CC0). Il programma MPFB è GPL e non è incluso nel progetto.
 - Pelle dei volti, sopracciglia, ciocche di capelli e barba, iridi: dipinte con GPT Images sulle nostre teste 3D (`riferimenti/volti/PROMPT.md`, originali in `asset/volti`). Nessuna persona reale.
 - Abiti, ciocche, sandali e oggetti: modellati e simulati per questo progetto (`tools/blender/persone.py`).
 

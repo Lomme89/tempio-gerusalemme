@@ -4,6 +4,8 @@ BLENDER_USER_RESOURCES=<profilo con MPFB> blender -b --python persone.py -- <car
 import bpy, bmesh, numpy as np, sys, math, os, time
 from mathutils import Vector as V, Matrix as M, Quaternion as Q, noise
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import umani as U, proietta_volto as PV
+from mathutils.bvhtree import BVHTree
+from ossa import OSSA, Schel, n_
 A = sys.argv[sys.argv.index('--') + 1:]; OUT, NOMI = A[0], A[1:]
 SV = bool(os.environ.get('VISO')); TAU = math.tau; sc = bpy.context.scene
 def lin(h): return np.array([((c / 255 + .055) / 1.055) ** 2.4 if c > 10 else c / 255 / 12.92 for c in (h >> 16 & 255, h >> 8 & 255, h & 255)])
@@ -27,78 +29,99 @@ def unisci(nome, l):
     if len(l) > 1: bpy.ops.object.join()
     o = bpy.context.view_layer.objects.active; o.name = o.data.name = nome; return o
 
-# ---------- giunti a riposo (metri, dal modello base; il corpo guarda -y, x+ = sinistra della figura) ----------
-OSSA = [('bacino', None, 'bacino', 'petto'), ('petto', 'bacino', 'petto', 'collo'), ('collo', 'petto', 'collo', 'testa'), ('testa', 'collo', 'testa', 'cima')]
-for s in 'LR': OSSA += [(n + s, p if p in ('petto', 'bacino') else p + s, a + s, b + s) for n, p, a, b in [('braccio', 'petto', 'spalla', 'gomito'), ('avambraccio', 'braccio', 'gomito', 'polso'), ('mano', 'avambraccio', 'polso', 'nocca'), ('dita', 'mano', 'nocca', 'dito'), ('punte', 'dita', 'dito', 'punta'), ('coscia', 'bacino', 'anca', 'ginocchio'), ('stinco', 'coscia', 'ginocchio', 'caviglia'), ('piede', 'stinco', 'caviglia', 'piede')]]
-
-# ---------- figure ----------
-S = lambda d, a: {k + d: b for k, b in a.items()}
-GIU = dict(braccio=(.20, .04, -1), avambraccio=(.12, -.16, -1), mano=(.02, -.18, -1))
-def giu(l): f = 1 if l == 'L' else -1; return {k + l: (x * f, y, z) for k, (x, y, z) in GIU.items()}
+# ---------- figure: `posa` orienta busto, testa e gambe; braccia e mani le decide `gesto` ----------
 FIG = {
- 'uomo_a': dict(s='m', barba=.020, tunica=.30, manto='spalle', cinta=1,
-   posa={**giu('R'), 'braccioL': (.42, -.28, -1), 'avambraccioL': (.12, -1, .38), 'manoL': (.10, -1, .30), 'testa': (.06, -.10, 1), 'cosciaL': (.10, -.04, -1), 'cosciaR': (-.12, .02, -1)}, dita=.45),
- 'uomo_b': dict(s='m', barba=.010, tunica=.47, cinta=1,
-   posa={'braccioL': (.42, .10, -1), 'avambraccioL': (.10, .42, -1), 'braccioR': (-.52, -.45, -.5), 'avambraccioR': (.05, -.35, 1), 'manoR': (.35, .1, 1), 'cosciaL': (.10, -.34, -1), 'stincoL': (.05, .02, -1), 'cosciaR': (-.08, .30, -1), 'stincoR': (-.05, .48, -1), 'piedeR': (-.1, -.7, -.75), 'petto': (0, -.10, 1)}, dita=.7, sacco=1),
- 'uomo_c': dict(s='m', barba=.034, tunica=.22, manto='capo', cinta=1,
-   posa={'braccioL': (.22, -.22, -1), 'avambraccioL': (-.55, -1, .18), 'manoL': (-.8, -.7, .1), 'braccioR': (-.24, -.12, -1), 'avambraccioR': (.45, -1, -.05), 'manoR': (.8, -.7, -.05), 'testa': (-.04, -.16, 1), 'cosciaL': (.09, .0, -1), 'cosciaR': (-.12, -.06, -1)}, dita=.5),
- 'anziano': dict(s='m', barba=.055, tunica=.20, manto='spalle', cinta=1,
-   posa={**giu('L'), 'petto': (0, -.26, 1), 'collo': (0, -.62, 1), 'testa': (0, -.22, 1), 'braccioR': (-.40, -.50, -1), 'avambraccioR': (-.22, -1, .28), 'manoR': (-.05, -1, .10), 'cosciaL': (.08, -.10, -1), 'cosciaR': (-.10, .08, -1)}, dita=1.25, bastone=1),
- 'donna_a': dict(s='f', tunica=.09, manto='velo_corto', cinta=1,
-   posa={**giu('R'), 'braccioL': (.75, -.22, .55), 'avambraccioL': (-.12, -.12, 1), 'manoL': (-.55, .0, .85), 'testa': (-.10, -.04, 1), 'cosciaL': (.08, -.20, -1), 'cosciaR': (-.08, .18, -1), 'stincoR': (-.04, .30, -1)}, dita=.4, giara=1),
- 'donna_b': dict(s='f', tunica=.08, manto='velo', cinta=0,
-   posa={'braccioL': (.26, .02, -1), 'avambraccioL': (-.42, -1, .02), 'manoL': (-.75, -.7, .0), 'braccioR': (-.26, .02, -1), 'avambraccioR': (.42, -1, .02), 'manoR': (.75, -.7, .0), 'testa': (.05, -.12, 1)}, dita=.55, cesto=1),
- 'donna_c': dict(s='f', tunica=.07, manto='velo', cinta=1,
-   posa={**giu('L'), 'braccioR': (-.40, -.30, -1), 'avambraccioR': (-.05, -1, .55), 'manoR': (.0, -.8, .8), 'petto': (0, -.12, 1), 'testa': (-.07, -.14, 1), 'cosciaL': (.08, -.06, -1), 'cosciaR': (-.09, .04, -1)}, dita=.4),
- 'bambino': dict(s='m', tunica=.42, cinta=1,
-   posa={'braccioL': (.40, -.40, -1), 'avambraccioL': (.10, -1, -.2), 'braccioR': (-.38, .38, -1), 'avambraccioR': (-.12, .05, -1), 'cosciaL': (.08, .30, -1), 'stincoL': (.04, .55, -1), 'piedeL': (.1, -.6, -.8), 'cosciaR': (-.08, -.36, -1), 'stincoR': (-.05, -.02, -1), 'petto': (0, -.10, 1)}, dita=.7),
- 'bambina': dict(s='f', tunica=.20, cinta=1,
-   posa={**giu('L'), 'braccioR': (-.32, -.30, -1), 'avambraccioR': (.35, -1, .1), 'testa': (.10, -.02, 1), 'cosciaL': (.08, -.04, -1), 'cosciaR': (-.08, .06, -1)}, dita=.5),
- 'seduto': dict(s='m', barba=.028, tunica=.36, cinta=1, seduto=.46,
-   posa={'cosciaL': (.30, -1, -.06), 'stincoL': (.06, -.08, -1), 'piedeL': (.25, -1, -.45), 'cosciaR': (-.30, -1, -.06), 'stincoR': (-.04, .10, -1), 'piedeR': (-.25, -1, -.45), 'braccioL': (.32, -.50, -1), 'avambraccioL': (-.15, -1, -.05), 'braccioR': (-.35, -.42, -1), 'avambraccioR': (.05, -1, .55), 'manoR': (.1, -1, .4), 'petto': (0, -.16, 1), 'testa': (.05, -.06, 1)}, dita=.5),
- 'sacerdote_1': dict(s='m', barba=.026, tunica=.13, turbante=1, fascia=1, scalzo=1,
-   posa={'braccioL': (.30, -.30, -1), 'avambraccioL': (-.12, -1, .12), 'manoL': (-.15, -1, .15), 'braccioR': (-.30, -.30, -1), 'avambraccioR': (.12, -1, .12), 'manoR': (.15, -1, .15), 'cosciaL': (.08, -.14, -1), 'cosciaR': (-.08, .12, -1)}, dita=.7, bacino=1),
- 'sacerdote_2': dict(s='m', barba=.038, tunica=.13, turbante=1, fascia=1, scalzo=1,
-   posa={**giu('L'), 'braccioR': (-.42, -.35, -1), 'avambraccioR': (-.10, -1, .75), 'manoR': (-.05, -.6, 1), 'testa': (.03, -.08, 1), 'cosciaL': (.10, -.02, -1), 'cosciaR': (-.12, .03, -1)}, dita=.3),
+ 'uomo_a': dict(s='m', barba=.020, tunica=.30, manto='spalle', cinta=1, posa={'testa': (.06, -.10, 1), 'cosciaL': (.10, -.04, -1), 'cosciaR': (-.12, .02, -1)}),
+ 'uomo_b': dict(s='m', barba=.010, tunica=.47, cinta=1, sacco=1, posa={'cosciaL': (.10, -.34, -1), 'stincoL': (.05, .02, -1), 'cosciaR': (-.08, .30, -1), 'stincoR': (-.05, .48, -1), 'piedeR': (-.1, -.7, -.75), 'petto': (.03, -.10, 1), 'testa': (.10, -.10, 1)}),
+ 'uomo_c': dict(s='m', barba=.034, tunica=.22, manto='capo', cinta=1, posa={'testa': (-.04, -.16, 1), 'cosciaL': (.09, .0, -1), 'cosciaR': (-.12, -.06, -1)}),
+ 'anziano': dict(s='m', barba=.055, tunica=.20, manto='spalle', cinta=1, posa={'petto': (0, -.26, 1), 'collo': (0, -.62, 1), 'testa': (0, -.22, 1), 'cosciaL': (.08, -.10, -1), 'cosciaR': (-.10, .08, -1)}),
+ 'donna_a': dict(s='f', tunica=.09, corta='L', manto='velo_corto', cinta=1, posa={'testa': (-.10, -.04, 1), 'cosciaL': (.08, -.20, -1), 'cosciaR': (-.08, .18, -1), 'stincoR': (-.04, .30, -1)}),
+ 'donna_b': dict(s='f', tunica=.08, manto='velo', cinta=0, posa={'testa': (.05, -.12, 1)}),
+ 'donna_c': dict(s='f', tunica=.07, manto='velo', cinta=1, posa={'petto': (0, -.12, 1), 'testa': (-.07, -.14, 1), 'cosciaL': (.08, -.06, -1), 'cosciaR': (-.09, .04, -1)}),
+ 'bambino': dict(s='m', tunica=.42, cinta=1, posa={'cosciaL': (.08, .30, -1), 'stincoL': (.04, .55, -1), 'piedeL': (.1, -.6, -.8), 'cosciaR': (-.08, -.36, -1), 'stincoR': (-.05, -.02, -1), 'petto': (0, -.10, 1)}),
+ 'bambina': dict(s='f', tunica=.20, cinta=1, posa={'testa': (.06, -.14, 1), 'cosciaL': (.08, -.04, -1), 'cosciaR': (-.08, .06, -1)}),
+ 'seduto': dict(s='m', barba=.028, tunica=.36, cinta=1, seduto=.46, posa={'cosciaL': (.30, -1, -.06), 'stincoL': (.06, -.08, -1), 'piedeL': (.25, -1, -.45), 'cosciaR': (-.30, -1, -.06), 'stincoR': (-.04, .10, -1), 'piedeR': (-.25, -1, -.45), 'petto': (0, -.16, 1), 'testa': (.05, -.06, 1)}),
+ 'sacerdote_1': dict(s='m', barba=.026, tunica=.13, turbante=1, fascia=1, scalzo=1, posa={'cosciaL': (.08, -.14, -1), 'cosciaR': (-.08, .12, -1), 'testa': (0, -.14, 1)}),
+ 'sacerdote_2': dict(s='m', barba=.038, tunica=.13, turbante=1, fascia=1, scalzo=1, posa={'testa': (.03, -.08, 1), 'cosciaL': (.10, -.02, -1), 'cosciaR': (-.12, .03, -1)}),
+ # mestieri: corpo e volto di un'altra figura (`volto`), messi dove c'è l'oggetto che usano (src/persone.js)
+ 'macinatrice': dict(volto='donna_b', s='f', tunica=.10, manto='velo_corto', cinta=1, terra=1, posa={'petto': (0, -1.55, 1), 'collo': (0, -1.25, 1), 'testa': (0, -.95, 1), 'cosciaL': (.16, -.72, -1), 'stincoL': (.05, 1, -.04), 'piedeL': (.05, 1, -.30), 'cosciaR': (-.16, -.72, -1), 'stincoR': (-.05, 1, -.04), 'piedeR': (-.05, 1, -.30)}),
+ 'tessitrice': dict(volto='donna_a', s='f', tunica=.09, manto='velo', cinta=1, posa={'testa': (.03, -.14, 1), 'cosciaL': (.08, -.05, -1), 'cosciaR': (-.10, .05, -1)}),
+ 'vasaio': dict(volto='seduto', s='m', barba=.028, tunica=.40, cinta=1, seduto=.46, posa={'cosciaL': (.62, -1, -.06), 'stincoL': (.10, -.10, -1), 'piedeL': (.30, -1, -.45), 'cosciaR': (-.62, -1, -.06), 'stincoR': (-.10, -.10, -1), 'piedeR': (-.30, -1, -.45), 'petto': (0, -.34, 1), 'collo': (0, -.55, 1), 'testa': (0, -.38, 1)}),
+ 'mercante': dict(volto='anziano', s='m', barba=.040, tunica=.30, cinta=1, seduto=.46, posa={'cosciaL': (.30, -1, -.06), 'stincoL': (.06, -.02, -1), 'piedeL': (.25, -1, -.45), 'cosciaR': (-.26, -1, -.06), 'stincoR': (-.04, .08, -1), 'piedeR': (-.25, -1, -.45), 'petto': (0, -.12, 1), 'testa': (-.08, -.14, 1)}),
+ 'pastore': dict(volto='uomo_b', s='m', barba=.014, tunica=.40, manto='capo', cinta=1, posa={'petto': (0, -.14, 1), 'testa': (.08, -.08, 1), 'cosciaL': (.10, -.10, -1), 'cosciaR': (-.14, .06, -1)}),
+ 'guardia': dict(volto='uomo_c', s='m', barba=.026, tunica=.46, cinta=1, posa={'testa': (.03, -.06, 1), 'cosciaL': (.12, -.03, -1), 'cosciaR': (-.13, .02, -1)}),
 }
+def fianco(l, avanti=0., presa='riposo', largo=0.): # braccio sciolto lungo il corpo: gomito appena piegato, palmo verso la coscia e un po' indietro
+    f = 1 if l == 'L' else -1; return dict(braccio=((.17 + largo) * f, .05 - avanti, -1), avambraccio=((.05 + largo) * f, -.20 - avanti, -1), dir=(.0, -.16 - avanti, -1), palmo=(-f, .30, -.05), presa=presa)
+def gesto(nome, sk):
+    """Oggetti portati e dove vanno le mani: p = dove poggia il palmo, dir = verso delle dita, palmo = dove guarda il palmo, gomito = da che parte sta il gomito."""
+    k = sk.fig['k']; rg = np.random.default_rng(5); cose = []; bv = lambda o: BVHTree.FromPolygons([V(q) for q in cos_(o)], [tuple(q.vertices) for q in o.data.polygons]); A3 = np.array
+    def porta(o, c, R=None): q = cos_(o); metti(o, (q if R is None else q @ A3(R).T) + c); cose.append(o); return o
+    pancia = lambda x, z: sk.tocca((x, -1.5, z), (0, 1, 0))[0]; sp = {l: sk.punto('petto', sk.c['spalla' + l]) for l in 'LR'}
+    if nome == 'uomo_a': # parla con qualcuno: una mano regge il lembo del mantello sul petto
+        p = pancia(.07 * k, 1.16 * k); return cose, dict(R=fianco('R', largo=.08), L=dict(p=p + [0, -.040 * k, 0], dir=(-.80, -.12, .34), palmo=(-.15, 1, .10), gomito=(.65, .25, -1), presa='morbido'))
+    if nome == 'uomo_b': # sacco in spalla (Ge 42:25-27), la mano lo tiene davanti
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20); o = bpy.context.object; o.name = 'sacco'; q = A3([V(p) * (1 + .10 * noise.noise(V(p) * 2.2) + .035 * noise.noise(V(p) * 7)) for p in cos_(o)]) * [.15, .27, .135]; q[:, 2] -= .5 * (q[:, 1] ** 2); metti(o, q); colora(o, lin(0xa08a62)); porta(o, sp['R'] + [.015, .05, .175]); b = bv(o); p, n = sk.tocca(sp['R'] + [-.02, -.9, .27], (0, .95, -.16), b)
+        return cose, dict(R=dict(p=p, dir=(.10, .25, 1), palmo=-n, gomito=(-.55, -.6, -.8), presa='aperta', su=b), L=dict(braccio=(.16, .24, -1), avambraccio=(.06, .02, -1), dir=(0, -.06, -1), palmo=(-1, .2, 0), presa='morbido'))
+    if nome == 'uomo_c': # fermo ad ascoltare, una mano sull'altra davanti alla vita
+        z = 1.13 * k; a, b = pancia(.02 * k, z), pancia(.035 * k, z + .03); return cose, dict(L=dict(p=a + [0, -.022, 0], dir=(-1, -.04, .06), palmo=(0, 1, -.05), gomito=(.8, .35, -1), presa='aperta', su=sk.pelle, agio=.018), R=dict(p=b + [0, -.058, .0], dir=(1, -.10, -.10), palmo=(0, 1, -.08), gomito=(-.8, .35, -1), presa='riposo'))
+    if nome == 'anziano': # si appoggia al bastone (Zac 8:4)
+        x, y, z = sp['R'][0] - .10 * k, sp['R'][1] - .30 * k, 1.04 * k; P = [(x + .010 * math.sin(h * 7) * (h > .1), y + (h - z) * -.05, h) for h in np.linspace(sk.suolo, z + .24, 16)]; o = tubo(P, [.0135 + .002 * math.sin(i * 2.3) for i in range(16)], 10, 0x6a4a2e, 'bastone'); cose.append(o); b = bv(o); c = A3([x + .010 * math.sin(z * 7), y, z]); pa = n_((.75, -.45, 0)); return cose, dict(L=fianco('L', .05), R=dict(p=c - pa * .0155, dir=(-.45, -.75, .12), palmo=pa, gomito=(-.5, .4, -1), presa='aperta', su=b))
+    if nome == 'donna_a': # la giara sulla spalla, come Rebecca (Ge 24:15, 45)
+        o = tornio([(.001, 0), (.06, .004), (.105, .07), (.135, .16), (.13, .24), (.085, .31), (.048, .345), (.045, .375), (.062, .395), (.055, .397), (.036, .37), (.036, .34)], 28, 0xa8623f, 'giara'); porta(o, sp['L'] + [.015, .035, .055], M.Rotation(.24, 3, 'Y')); b = bv(o); c = sp['L'] + [.015 + .05, .035, .055 + .215]; d = n_((.62, -.78, .10)); p, n = sk.tocca(c + d * .5, -d, b)
+        return cose, dict(R=fianco('R', largo=.10), L=dict(p=p, dir=(-.10, .10, 1), palmo=-n, gomito=(.9, -.5, -.5), presa='aperta', su=b))
+    if nome in ('donna_b', 'sacerdote_1', 'bambina'): # cesto, bacino o pane retti a due mani, gomiti ai fianchi
+        y = pancia(0, 1.08 * k)[1]
+        if nome == 'donna_b':
+            o = tornio([(.001, .0), (.10, .0), (.135, .05), (.155, .11), (.158, .118), (.148, .118), (.128, .06), (.10, .095), (.05, .115), (.001, .12)], 30, 0xa9854c, 'cesto'); q = cos_(o); cc = np.tile(lin(0xa9854c), (len(q), 1)) * (1 + .3 * np.sin(np.arange(len(q)) * 2.4))[:, None]; cc[-90:] = lin(0xb08a4a) * .9; colora(o, cc); c = A3([0, y - .185, 1.04 * k]); porta(o, c); h, dx = .045, .9
+            for i in range(9): a = i * 2.4; r = .085 * math.sqrt(i / 9); porta(tornio([(.001, 0), (.028, .008), (.036, .024), (.026, .042), (.001, .048)], 12, int(rg.choice([0x7a2e2e, 0x8a6a2c, 0x5b2a3a]))), c + [r * math.cos(a), r * math.sin(a), .100])
+        elif nome == 'sacerdote_1': o = tornio([(.001, 0), (.05, .002), (.10, .025), (.135, .065), (.142, .068), (.137, .071), (.098, .034), (.001, .010)], 32, 0xb87a3a, 'bacino'); c = A3([0, y - .19, 1.10 * k]); porta(o, c); h, dx = .034, .9
+        else: o = tornio([(.001, 0), (.055, .0), (.070, .010), (.066, .020), (.040, .027), (.001, .028)], 24, 0xa87a45, 'pane'); c = A3([0, y - .115, 1.13 * k]); porta(o, c); h, dx = .010, .6
+        b = bv(cose[0]); m = {}
+        for l, f in (('L', 1), ('R', -1)): d = n_((f, .12, -.75 if nome == 'sacerdote_1' else -.30)); p, n = sk.tocca(c + [0, 0, h] + d * .5, -d, b); m[l] = dict(p=p, dir=(-f * .28, -1, .10), palmo=-n, gomito=(f * .55, .7, -1), presa='aperta', su=b)
+        return cose, m
+    if nome == 'donna_c': # si tiene il velo sul petto
+        p = pancia(-.02 * k, 1.20 * k); return cose, dict(L=fianco('L', largo=.10), R=dict(p=p + [0, -.040 * k, 0], dir=(.72, -.10, .62), palmo=(.10, 1, .05), gomito=(-.6, .25, -1), presa='morbido'))
+    if nome == 'bambino': # corre: gomiti piegati, pugni morbidi, braccio opposto alla gamba
+        return cose, dict(L=dict(braccio=(.20, -.42, -1), avambraccio=(-.16, -1, .30), dir=(-.18, -1, .34), palmo=(-1, .05, -.1), presa='morbido'), R=dict(braccio=(-.24, .62, -1), avambraccio=(-.06, -.95, -.55), dir=(0, -1, -.55), palmo=(1, 0, .0), presa='morbido'))
+    if nome == 'seduto': # anziano alla porta (Ru 4:2): mani posate sulle cosce
+        m = {}
+        for l, f, av in (('L', 1, .115), ('R', -1, .155)): g_ = sk.punto('coscia' + l, sk.c['ginocchio' + l]); q = g_ + n_(sk.punto('coscia' + l, sk.c['anca' + l]) - g_) * av * k; p, n = sk.tocca(q + [0, 0, .5], (0, 0, -1)); m[l] = dict(p=p + [0, 0, .020], dir=(f * .10, -1, -.10), palmo=(-f * .10, 0, -1), gomito=(f * .9, .5, -.2), presa='aperta', su=sk.pelle, agio=.016)
+        return cose, m
+    if nome == 'sacerdote_2': # porta la legna per l'altare (Le 1:7; 6:12)
+        y = pancia(0, 1.08 * k)[1]; c = A3([0, y - .165, 1.10 * k]); col = (0x7a5a3a, 0x6a4c30, 0x8a6a46)
+        for i, (dy, dz) in enumerate(((-.056, 0), (0, 0), (.056, 0), (-.028, .047), (.028, .047), (0, .094))): L = .27 + .03 * rg.random(); s_ = rg.normal(0, .012, 3); cose.append(tubo([c + A3([x * L + s_[0], dy + s_[1] * x + .004 * math.sin(x * 5 + i), dz + s_[2] * x * .6]) for x in np.linspace(-1, 1, 7)], [.027 + .0022 * math.sin(j * 1.9 + i) for j in range(7)], 9, int(col[i % 3]), 'legno'))
+        b = BVHTree.FromPolygons(*(lambda V_, F_: (V_, F_))([V(q) for o in cose for q in cos_(o)], [tuple(j + sum(len(w.data.vertices) for w in cose[:i]) for j in q.vertices) for i, o in enumerate(cose) for q in o.data.polygons])); m = {}
+        for l, f in (('L', 1), ('R', -1)): p, n = sk.tocca(c + [f * .15, .0, -.5], (0, 0, 1), b); m[l] = dict(p=p, dir=(-f * .12, -1, .06), palmo=(0, 0, 1), gomito=(f * .45, .8, -1), presa='aperta', su=b)
+        return cose, m
+    if nome == 'macinatrice': # in ginocchio, spinge la pietra avanti e indietro sulla macina a sella (Eso 11:5; Isa 47:2)
+        z = sk.suolo + .218; y = (sp['L'][1] + sp['R'][1]) / 2 - .15; g_ = min(sk.punto('coscia' + l, sk.c['ginocchio' + l])[1] for l in 'LR'); print('  pietra della macina a y', round(float(y), 3), 'ginocchia a', round(float(g_), 3))
+        return cose, {l: dict(p=A3([f * .10, y, z + .006]), dir=(-f * .22, -1, -.42), palmo=(0, .38, -1), gomito=(f * .9, .5, .25), presa='riposo') for l, f in (('L', 1), ('R', -1))}
+    if nome == 'tessitrice': # al telaio verticale: una mano separa i fili, l'altra passa il gomitolo (Pr 31:13, 19)
+        o = tornio([(.001, -.026), (.018, -.020), (.026, 0), (.018, .020), (.001, .026)], 14, 0xa8452e, 'gomitolo'); y = sp['L'][1] - .41 * k; c = A3([-.17 * k, y + .030, 1.24 * k]); porta(o, c); b = bv(o)
+        return cose, dict(R=dict(p=c + [-.022, .018, -.004], dir=(.30, -.80, .50), palmo=n_((.62, -.55, .2)), gomito=(-.7, .3, -1), presa='aperta', su=b), L=dict(p=A3([.14 * k, y - .012, 1.30 * k]), dir=(-.18, -.30, 1), palmo=(.05, -1, -.28), gomito=(.7, .3, -1), presa='piatta'))
+    if nome == 'vasaio': # tornio a due ruote (Ger 18:3, 4): il vaso cresce fra le mani
+        g_ = sk.punto('coscia' + 'L', sk.c['ginocchioL']); z = g_[2] - .02; c = A3([0, g_[1] - .06, z]); porta(tornio([(.001, sk.suolo - z + .03), (.27, sk.suolo - z + .03), (.28, sk.suolo - z + .06), (.27, sk.suolo - z + .095), (.03, sk.suolo - z + .10), (.026, -.045), (.14, -.040), (.16, -.02), (.155, 0), (.001, 0)], 30, 0x8a7a66, 'ruota'), c)
+        v_ = porta(tornio([(.001, .0), (.052, .0), (.060, .02), (.080, .07), (.082, .105), (.064, .150), (.050, .172), (.058, .190), (.052, .190), (.042, .172), (.05, .14), (.001, .13)], 26, 0x8d5a3c, 'vaso'), c); b = bv(v_); m = {}
+        for l, f in (('L', 1), ('R', -1)): d = n_((f, .25, 0)); p, n = sk.tocca(c + [0, 0, .10 if f > 0 else .085] + d * .5, -d, b); m[l] = dict(p=p, dir=(-f * .22, -1, .02), palmo=-n, gomito=(f * .9, .3, -.7), presa='aperta', su=b)
+        return cose, m
+    if nome == 'mercante': # bilancia a mano con due piatti (Le 19:36; Pr 11:1)
+        h = A3([-.10, sp['R'][1] - .36, sp['R'][2] - .13]); q = h - [0, 0, .13]; cose += [tubo([h + [0, 0, .01], q], .0022, 5, 0xb8a67c), tubo([q + [x, 0, .006 * math.cos(x * 12)] for x in np.linspace(-.20, .20, 9)], [.0035 + .004 * (1 - abs(i - 4) / 4) for i in range(9)], 7, 0x6a4a2e)]
+        for x, dz in ((-.195, -.235), (.195, -.225)):
+            e = q + [x, 0, 0]; f_ = e + [0, 0, dz]; porta(tornio([(.001, 0), (.045, .006), (.068, .022), (.070, .024), (.045, .010), (.001, .004)], 20, 0xb87a3a), f_); cose += [tubo([e, f_ + [.066 * math.cos(a), .066 * math.sin(a), .022]], .0014, 4, 0xb8a67c) for a in (.5, 2.6, 4.7)]
+            for i in range(3 if x < 0 else 1): s_ = .016 if x < 0 else .026; porta(tornio([(.001, 0), (s_, .002), (s_ * .95, s_ * 1.1), (.001, s_ * 1.3)], 10, 0xb9b6ac if x < 0 else 0x4a4640), f_ + [.022 * math.cos(i * 2.1) * (x < 0), .022 * math.sin(i * 2.1) * (x < 0), .008]) # argento pesato e peso di pietra
+        g_ = sk.punto('cosciaL', sk.c['ginocchioL']); p, n = sk.tocca(g_ + n_(sk.punto('cosciaL', sk.c['ancaL']) - g_) * .13 * k + [0, 0, .5], (0, 0, -1))
+        return cose, dict(R=dict(p=h + [-.030, 0, .012], dir=(.34, -1, .10), palmo=(1, .25, -.15), gomito=(-.6, .2, -1), presa='pugno'), L=dict(p=p + [0, 0, .020], dir=(.06, -1, -.10), palmo=(-.10, 0, -1), gomito=(.9, .5, -.2), presa='aperta', su=sk.pelle, agio=.016))
+    if nome == 'pastore': # appoggiato alla verga mentre guarda il gregge (1Sa 17:34, 40; Sl 23:4)
+        y = pancia(0, 1.1 * k)[1] - .20 * k; P = [(.008 * math.sin(h * 6), y - .05 * (1.2 - h), h) for h in np.linspace(sk.suolo, 1.36 * k, 15)]; X = lambda z: A3([.008 * math.sin(z * 6), y - .05 * (1.2 - z), z]); o = tubo(P, [.0145 + .002 * math.sin(i * 2.1) for i in range(15)], 10, 0x5f452c, 'verga'); cose.append(o); b = bv(o); m = {}
+        for l, f, z in (('L', 1, 1.25 * k), ('R', -1, 1.13 * k)): pa = n_((-f * .8, -.60, 0)); m[l] = dict(p=X(z) - pa * .0165, dir=(-f * .60, -.80, .10), palmo=pa, gomito=(f * .7, .25, -1), presa='aperta', su=b)
+        return cose, m
+    if nome == 'guardia': # lancia e scudo rotondo di cuoio con umbone di rame; la guardia alle porte del re: 2Sa 23:23; 1Re 14:27, 28
+        x, y, z = sp['R'][0] - .09 * k, sp['R'][1] - .24 * k, 1.12 * k; o = tubo([(x, y, h) for h in np.linspace(sk.suolo, sk.suolo + 1.98, 9)], .0135, 10, 0x7a5a38, 'asta'); cose.append(o); b = bv(o); pa = n_((.80, -.40, 0)); porta(tornio([(.0145, -.06), (.018, 0), (.015, .03), (.030, .07), (.022, .15), (.001, .25)], 10, 0xa8703a), (x, y, sk.suolo + 1.97)); q = cos_(cose[-1]); q[:, 1] = y + (q[:, 1] - y) * np.where(q[:, 2] > sk.suolo + 2.0, .35, 1); metti(cose[-1], q)
+        u = n_((.42, -1, 0)); h = A3([sp['L'][0] + .05, sp['L'][1] - .20, 1.06 * k]); s_ = tornio([(.001, .036), (.055, .035), (.20, .020), (.285, -.012), (.300, -.022), (.297, -.030), (.20, .008), (.001, .022)], 40, 0x5c3320, 'scudo'); R_ = np.array(V((0, 0, 1)).rotation_difference(V(u)).to_matrix()); porta(s_, h + u * .062, R_); porta(tornio([(.001, .062), (.030, .058), (.046, .042), (.060, .037), (.060, .030)], 24, 0xb0743c, 'umbone'), h + u * .062, R_); la = n_(np.cross(u, (0, 0, 1))); cose.append(tubo([h + u * .066 + A3([0, 0, e]) * 1. - u * (.066 if abs(e) < .07 else 0) for e in (-.10, -.06, 0, .06, .10)], .011, 8, 0x5a3a22)); b2 = bv(cose[-1]); pb = n_(A3([-1, -.42, 0]))
+        return cose, dict(R=dict(p=A3([x, y, z]) - pa * .0155, dir=(-.35, -.80, .12), palmo=pa, gomito=(-.5, .4, -1), presa='aperta', su=b), L=dict(p=h - pb * .013, dir=u + [0, 0, .02], palmo=pb, gomito=(.5, .6, -1), presa='aperta', su=b2))
+    return cose, {l: fianco(l) for l in 'LR'}
 CHIAVI = dict(naso={'nose/nose-scale-vert': .5, 'nose/nose-hump': .5}, largo={'head/head-round': .8, 'nose/nose-width3': .5}, mascella={'chin/chin-width': .7, 'head/head-square': .5}, zigomi={'cheek/cheek-bones': .7, 'cheek/cheek-volume': -.5}, labbra={'mouth/mouth-lowerlip-volume': .6, 'mouth/mouth-upperlip-volume': .5, 'nose/nose-point-down': .4})
-
-def rot(a, b): return np.array(V(a).rotation_difference(V(b)).to_matrix())
-MAPPA = [('spine_02', 'petto'), ('spine_03', 'petto'), ('clavicle', 'petto'), ('pelvis', 'bacino'), ('spine_01', 'bacino'), ('Root', 'bacino'), ('neck', 'collo'), ('head', 'testa'), ('upperarm', 'braccio'), ('lowerarm', 'avambraccio'), ('hand', 'mano'), ('thumb', 'mano'), ('thigh', 'coscia'), ('calf', 'stinco'), ('foot', 'piede'), ('ball', 'piede')]
-def osso_di(n):
-    l = {'_l': 'L', '_r': 'R'}.get(n[-2:], '')
-    if n.startswith(('index', 'middle', 'ring', 'pinky')): return ('dita' if '_01_' in n else 'punte') + l
-    return next((b + (l if b not in ('petto', 'bacino', 'collo', 'testa') else '') for a, b in MAPPA if n.startswith(a)), None)
-class Schel:
-    def __init__(s, arm, fig):
-        B = {b.name: (np.array(b.head_local), np.array(b.tail_local)) for b in arm.data.bones}; c = {}; h = lambda n: B[n][0]; s.fig = fig; s.palmo = {}
-        c.update(bacino=h('pelvis'), petto=h('spine_02'), collo=np.array([0, h('neck_01')[1], (h('neck_01')[2] + h('clavicle_l')[2]) / 2]), testa=h('head'), cima=B['head'][1])
-        for l, q in (('L', '_l'), ('R', '_r')):
-            D_ = ('index', 'middle', 'ring', 'pinky'); m = lambda i, e: np.mean([B[f'{d}_0{i}{q}'][e] for d in D_], axis=0)
-            c.update({'spalla' + l: h('upperarm' + q), 'gomito' + l: h('lowerarm' + q), 'polso' + l: h('hand' + q), 'nocca' + l: m(1, 0), 'dito' + l: m(2, 0), 'punta' + l: m(3, 1), 'anca' + l: h('thigh' + q), 'ginocchio' + l: h('calf' + q), 'caviglia' + l: h('foot' + q), 'piede' + l: h('ball' + q)})
-            a = np.cross(c['punta' + l] - c['polso' + l], h('index_01' + q) - h('pinky_01' + q)); a /= np.linalg.norm(a); s.palmo[l] = a if a @ np.array([-1 if l == 'L' else 1, 0, -.6]) > 0 else -a
-        s.c = c
-    def pesi(s, me, gruppi):
-        W = np.zeros((len(me.vertices), len(OSSA))); ix = {x[0]: i for i, x in enumerate(OSSA)}; gi = {i: ix[osso_di(n)] for i, n in gruppi.items() if osso_di(n)}
-        for v in me.vertices:
-            for q in v.groups:
-                if q.group in gi: W[v.index, gi[q.group]] += q.weight
-        t = W.sum(1); print('  vertici senza osso', int((t < 1e-4).sum())); W[t < 1e-4, 0] = 1; return W / W.sum(1, keepdims=True)
-    def matrici(s, t): # t 0..1 dalla posa di riposo a quella voluta
-        R, T = {}, {}; posa = s.fig['posa']; dita = s.fig.get('dita', .4)
-        for n, p, a, b in OSSA:
-            d0 = s.c[b] - s.c[a]; d0 = d0 / np.linalg.norm(d0); Rp = R[p] if p else np.eye(3); d = Rp @ d0; meta = None
-            if n in posa: meta = np.array(posa[n], float)
-            elif n[:-1] in ('dita', 'punte'): palmo = s.palmo[n[-1]]; ang = dita * (.8 if n[:-1] == 'dita' else 1.1); meta = Rp @ (math.cos(ang) * d0 + math.sin(ang) * palmo / np.linalg.norm(palmo))
-            if meta is not None: m = V(d).slerp(V(meta).normalized(), t) if t < 1 else V(meta).normalized(); R[n] = rot(d, m) @ Rp
-            else: R[n] = Rp
-            T[n] = s.c[a] if p is None else T[p] + R[p] @ (s.c[a] - s.c[dict((x[0], x[2]) for x in OSSA)[p]])
-        s.R, s.T = R, T; return R, T
-    def posa(s, v, W, t):
-        R, T = s.matrici(t); o = np.zeros_like(v)
-        for i, (n, p, a, b) in enumerate(OSSA): o += W[:, i:i + 1] * ((v - s.c[a]) @ R[n].T + T[n])
-        return o
-    def punto(s, osso, p): a = dict((x[0], x[2]) for x in OSSA)[osso]; return s.R[osso] @ (np.asarray(p, float) - s.c[a]) + s.T[osso]
 
 def collisore(o, sp=.004, attrito=8): o.modifiers.new('C', 'COLLISION'); c = o.collision; c.thickness_outer = sp; c.thickness_inner = .03; c.cloth_friction = attrito
 def stoffa(o, fine, massa=.35, pieghe=.6, pin=None, stringi=None, forza=.3, interna=False):
@@ -135,8 +158,8 @@ def tunica(sk, fig, corpo_r, W):
         if i: fs += [((i - 1) * n + j, (i - 1) * n + (j + 1) % n, i * n + (j + 1) % n, i * n + j) for j in range(n)]
     fs += [tuple(range(n))[::-1], tuple(range((len(prof) - 1) * n, len(prof) * n))]; o = ogg('tunica', vs, fs); pezzi = [o]; braccia = []
     for l in 'LR':
-        a, b, c = sk.c['spalla' + l], sk.c['gomito' + l], sk.c['polso' + l]; a0 = a + (a - b) * .30 + np.array([0, 0, .012 * k]); fine = b + (c - b) * (.72 if not fig.get('sacco') else .1); vs, fs = [], []
-        P = [a0, a, a + (b - a) * .5, b, fine]; Rr = [.075, .083, .082, .085, .098 if not fig.get('fascia') else .088]
+        a, b, c = sk.c['spalla' + l], sk.c['gomito' + l], sk.c['polso' + l]; a0 = a + (a - b) * .30 + np.array([0, 0, .012 * k]); fine = a + (b - a) * .40 if l in fig.get('corta', '') else b + (c - b) * (.72 if not fig.get('sacco') else .1); vs, fs = [], []
+        P = [a0, a, a + (fine - a) * .35, a + (fine - a) * .7, fine] if l in fig.get('corta', '') else [a0, a, a + (b - a) * .5, b, fine]; Rr = [.075, .083, .082, .085, .098 if not fig.get('fascia') else .088]
         for i, p in enumerate(P):
             d = V(P[min(i + 1, 4)] - P[max(i - 1, 0)]).normalized(); u = d.orthogonal().normalized(); w = d.cross(u)
             for j in range(28): q = V(p) + (u * math.cos(j / 28 * TAU) + w * math.sin(j / 28 * TAU)) * Rr[i] * k; vs.append(q)
@@ -185,7 +208,7 @@ def tunica(sk, fig, corpo_r, W):
 
 def telo(sk, fig, tipo, corpo_v, testa_v):
     k = fig['k']; passo = .021
-    if tipo == 'spalle': W_, Y0, Y1, z = 1.36, -.62, .92, None
+    if tipo == 'spalle': W_, Y0, Y1, z = 1.06, -.62, .92, None # fino a metà avambraccio: le mani restano fuori
     elif tipo == 'capo': W_, Y0, Y1, z = 1.30, -.0, 1.25, 1
     elif tipo == 'velo': W_, Y0, Y1, z = 1.06, -.0, .95, 1
     else: W_, Y0, Y1, z = .54, -.0, .80, 1
@@ -214,7 +237,6 @@ def telo(sk, fig, tipo, corpo_v, testa_v):
     bm = bmesh.new(); bm.from_mesh(o.data); sciolti = [v for v in bm.verts if not v.link_faces]; ang_co = [V(P[a]) for a in ang]; bmesh.ops.delete(bm, geom=sciolti, context='VERTS'); bm.to_mesh(o.data); bm.free(); v = cos_(o); ang = [int(np.linalg.norm(v - np.array(a), axis=1).argmin()) for a in ang_co]
     return o, pin, ang
 
-from mathutils.bvhtree import BVHTree
 COL = 8 # colonne dell'atlante di ciocche
 def atlante(p): # ogni colonna è una ciocca intera: decine di capelli, corpo pieno, punte divise in gruppetti
     H, L = 512, 1024; a = np.zeros((H, L)); lum = np.zeros((H, L)); rg = np.random.default_rng(5); w = L // COL; t = np.arange(H) / H; X = np.arange(w)[None, :] + .5
@@ -287,7 +309,7 @@ def anello(v, z, alt, sp, col, k, capi=True, righe=False): # cintura: segue il c
     o = ogg('cinta', vs, fs); colora(o, lin(col)); pz = [o]
     if capi:
         j = int(n * .72); t = j / n * TAU; p0 = V((c[0] + (r[j] + sp) * math.cos(t), c[1] + (r[j] + sp) * math.sin(t), z))
-        for dx, L in ((-.014, capi), (.016, capi * .86)):
+        for dx, L in ((-max(.014, alt * .35), capi), (max(.016, alt * .35), capi * .86)): # le due code affiancate, mai una dentro l'altra
             nl = 14; vs = []
             for i in range(nl):
                 h = i / (nl - 1) * L; zz = z - h; vic = v[(abs(v[:, 2] - zz) < .02) & (abs(v[:, 0] - p0.x - dx) < .03)]; y = min(vic[:, 1].min() if len(vic) else p0.y, p0.y) - .007
@@ -349,9 +371,9 @@ def tuft(nome, finale, f, L=.02):
 def fai(nome):
     t0 = time.time()
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-    fig = dict(FIG[nome]); s = fig['s']; sc.frame_set(1); rng = np.random.default_rng(sum(map(ord, nome))); b, PZ, D_, p = U.crea(nome); HS, TS, _ = U.servizi(); arm = HS.add_builtin_rig(b, 'game_engine', import_weights=True) or b.parent
+    fig = dict(FIG[nome]); s = fig['s']; sc.frame_set(1); rng = np.random.default_rng(sum(map(ord, nome))); viso = fig.get('volto', nome); b, PZ, D_, p = U.crea(viso); HS, TS, _ = U.servizi(); arm = HS.add_builtin_rig(b, 'game_engine', import_weights=True) or b.parent
     me, v0 = valuta(b); f = [tuple(q.vertices) for q in me.polygons]; ul = me.uv_layers[0].data; uvf = [[ul[i].uv[:] for i in q.loop_indices] for q in me.polygons]; k = fig['k'] = v0[:, 2].max() / 1.69; ck = k ** .5
-    sk = Schel(arm, fig); W = sk.pesi(me, {q.index: q.name for q in b.vertex_groups}); parti = {n: estrai(o) for n, o in PZ.items() if n != 'baffi'}; occhio = bpy.data.images.load(os.path.join(D_, 'eyes/materials/brown_eye.png'))
+    sk = Schel({q.name: (np.array(q.head_local), np.array(q.tail_local)) for q in arm.data.bones}, fig); W = sk.pesi([[(q.group, q.weight) for q in x.groups] for x in me.vertices], {q.index: q.name for q in b.vertex_groups}); parti = {n: estrai(o) for n, o in PZ.items() if n != 'baffi'}; occhio = bpy.data.images.load(os.path.join(D_, 'eyes/materials/brown_eye.png'))
     delta0 = {} # lineamenti variabili da persona a persona: spostamenti a riposo
     for n, d in CHIAVI.items():
         nuove = []
@@ -362,12 +384,13 @@ def fai(nome):
         delta0[n] = valuta(b)[1] - v0
         for q in nuove: q.value = 0
     pelle_im = U.pelle_mista(D_, p, os.path.join(OUT, nome + '_mista.jpg'), 2048)
-    pelle_im = PV.proietta(nome, v0, f, uvf, pelle_im); IRIDE = dict(uomo_a=1, uomo_b=0, uomo_c=3, anziano=5, donna_a=1, donna_b=2, donna_c=5, bambino=0, bambina=1, seduto=0, sacerdote_1=1, sacerdote_2=4)[nome]; occhio_f = bpy.data.images.load(os.path.join(os.path.abspath(PV.QUI), f'occhio_{IRIDE}.png'))
+    pelle_im = PV.proietta(viso, v0, f, uvf, pelle_im); IRIDE = dict(uomo_a=1, uomo_b=0, uomo_c=3, anziano=5, donna_a=1, donna_b=2, donna_c=5, bambino=0, bambina=1, seduto=0, sacerdote_1=1, sacerdote_2=4)[viso]; occhio_f = bpy.data.images.load(os.path.join(os.path.abspath(PV.QUI), f'occhio_{IRIDE}.png'))
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     if SV: fig = {a: q for a, q in fig.items() if a not in ('manto', 'cinta', 'fascia', 'seduto', 'giara', 'cesto', 'sacco', 'bacino', 'bastone', 'turbante')}
+    sk.busto(v0, f); cose_, mani = gesto(nome, sk); sk.braccia(mani)
     corpo = ogg('corpo', v0, f); ix = {q[0]: i for i, q in enumerate(OSSA)}; som = lambda *n: W[:, [i for q, i in ix.items() if q in n or q[:-1] in n]].sum(1)
     for q in corpo.data.polygons: q.use_smooth = True
-    K = 8; corpo.shape_key_add(name='b'); fr = 26 # la stoffa segue il movimento dalla posa di riposo
+    K = 8; corpo.shape_key_add(name='b'); fr = 48 if fig.get('corta') else 26 # la stoffa segue il movimento dalla posa di riposo; più piano se il braccio sale molto
     for i in range(1, K + 1):
         q = sk.posa(v0, W, i / K); dz = q[:, 2].min(); q = q - [0, 0, dz]; ks = corpo.shape_key_add(name='k%d' % i); ks.data.foreach_set('co', q.ravel()); f0 = 1 + (i - 1) * fr / K; f1 = 1 + i * fr / K; ks.value = 0; ks.keyframe_insert('value', frame=f0); ks.value = 1; ks.keyframe_insert('value', frame=f1)
         if i < K: ks.value = 0; ks.keyframe_insert('value', frame=f1 + fr / K)
@@ -377,9 +400,10 @@ def fai(nome):
     via = []; tun = man = None; Rt = sk.R['testa']; intesta = lambda q: (np.asarray(q) - sk.c['testa']) @ Rt.T + sk.T['testa'] + D; tw = som('testa') > .5; testa_v = finale[tw]
     if not SV:
         collisore(corpo); tun, vita = tunica(sk, fig, v0, W); busto = np.abs(cos_(tun)[:, 0]) < .245 * k
+        if fig.get('terra'): bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, -.053), scale=(4, 4, .1)); suolo_ = bpy.context.object; applica(suolo_); bpy.ops.object.transform_apply(); collisore(suolo_); via.append(suolo_) # chi sta in ginocchio ha l'orlo che si posa a terra
         if fig.get('seduto'):
             zs = finale[som('coscia', 'bacino') > .6]; zs = zs[zs[:, 1] > -.12]; zs = zs[:, 2].min() + .015; bpy.ops.mesh.primitive_cube_add(size=1, location=(0, .06, zs / 2 - .004), scale=(.52, .40, zs - .008)); sed = bpy.context.object; applica(sed); bpy.ops.object.transform_apply(); collisore(sed); via.append(sed); print('  sedile', round(zs, 3))
-        stoffa(tun, 62, pieghe=.35 if not fig.get('fascia') else .5, stringi='vita' if fig.get('cinta', 0) or fig.get('fascia') else None, forza=.34); print('  tunica', len(tun.data.vertices), round(time.time() - t0, 1))
+        stoffa(tun, fr + 36, interna=False, pieghe=.35 if not fig.get('fascia') else .5, stringi='vita' if fig.get('cinta', 0) or fig.get('fascia') else None, forza=.34); print('  tunica', len(tun.data.vertices), round(time.time() - t0, 1))
     corpo.shape_key_clear(); metti(corpo, finale); vt = cos_(tun) if tun else None; BV = BVHTree.FromPolygons([V(q) for q in finale], f)
     # --- pelo ---
     tinta = np.array(p['tinta']) * (.62 if max(p['tinta']) < .1 else .55); donna = s == 'f'; pel = []; dove = [] # oggetti e vertice di pelle a cui ogni punto è legato
@@ -438,9 +462,10 @@ def fai(nome):
     # --- mantello o velo ---
     nap = []
     if fig.get('manto'):
-        collisore(tun, .005, 14); collisore(cap, .003, 25); vtot = np.vstack([testa_v, cos_(cap)]); man, pin, ang = telo(sk, fig, fig['manto'], finale, vtot); stoffa(man, 58, massa=.3, pieghe=.25, pin=pin); vm = cos_(man); print('  mantello', len(vm), round(time.time() - t0, 1)); liscia_bordi(man, 3); rifinisci(man, 2, 1)
+        collisore(tun, .005, 14); collisore(cap, .003, 25); vtot = np.vstack([testa_v, cos_(cap)]); man, pin, ang = telo(sk, fig, fig['manto'], finale, vtot); stoffa(man, 58, massa=.3, pieghe=.25, pin=pin, interna=True); vm = cos_(man); print('  mantello', len(vm), round(time.time() - t0, 1)); liscia_bordi(man, 3); rifinisci(man, 2, 1)
         if fig['manto'] in ('spalle', 'capo'):
-            for a in ang: q = V(vm[a]); nap.append(tubo([q + V((0, 0, .004)), q - V((0, 0, .012)), q - V((0, 0, .022)), q - V((0, 0, .075))], [.0025, .0055, .0035, .0075], 7, 0xd8d0bd)); nap.append(tubo([q, q - V((.003, .002, .08))], .0014, 4, 0x2a4a94))
+            vf = cos_(man) # la lisciatura ritira gli angoli: la nappa si attacca dove sono ora
+            for a in ang: q = V(vf[np.linalg.norm(vf - vm[a], axis=1).argmin()]); nap.append(tubo([q + V((0, 0, .004)), q - V((0, 0, .012)), q - V((0, 0, .022)), q - V((0, 0, .075))], [.0025, .0055, .0035, .0075], 7, 0xd8d0bd)); nap.append(tubo([q, q - V((.003, .002, .08))], .0014, 4, 0x2a4a94))
         tun.modifiers.clear(); cap.modifiers.clear()
         if fig['manto'] != 'spalle': # il pelo sotto il velo resta sotto il velo
             vm2 = cos_(man); BM_ = BVHTree.FromPolygons([V(q) for q in vm2], [tuple(q.vertices) for q in man.data.polygons]); ct = V(testa_v.mean(0)); from collections import Counter; cb = Counter(e for q in man.data.polygons for e in q.edge_keys); orlo = [vm2[a] for e, n in cb.items() if n == 1 for a in e]; KO = KDTree(len(orlo)); [KO.insert(V(q), i) for i, q in enumerate(orlo)]; KO.balance()
@@ -495,17 +520,7 @@ def fai(nome):
         fs.append(tuple(m * n + j for j in range(n))); base = len(vs); vs += [(ce[0] + (v_[0] - ce[0]) * .90, ce[1] + (v_[1] - ce[1]) * .90, v_[2] + .012) for v_ in vs[:n]]; co += [(.25, .23, .20)] * n; fs += [(base + j, base + (j + 1) % n, (j + 1) % n, j) for j in range(n)]
         o = ogg('turbante', vs, fs); colora(o, np.array(co))
         pz.append(o)
-    mL, mR = (sk.punto('dita' + l, (sk.c['nocca' + l] + sk.c['dito' + l]) / 2) + D for l in 'LR')
-    palmo = lambda l: sk.R['dita' + l] @ sk.palmo[l]
-    if fig.get('bastone'): bs = mR + palmo('R') * .026; P = [(bs[0] + .012 * math.sin(h * 7) * (h > .1), bs[1] + (h - bs[2]) * -.05, h) for h in np.linspace(0, bs[2] + .22, 16)]; pz.append(tubo(P, [.0125 + .003 * math.sin(i * 2.3) for i in range(16)], 9, 0x6a4a2e))
-    if fig.get('giara'):
-        o = tornio([(.001, 0), (.06, .004), (.105, .07), (.135, .16), (.13, .24), (.085, .31), (.048, .345), (.045, .375), (.062, .395), (.055, .397), (.036, .37), (.036, .34)], 28, 0xa8623f); sp = sk.punto('petto', sk.c['spallaL']) + D; q = cos_(o); q = q @ np.array(M.Rotation(.24, 3, 'Y')).T; metti(o, q + [sp[0] + .015, sp[1] + .035, sp[2] + .055]); pz.append(o)
-    if fig.get('cesto'):
-        o = tornio([(.001, .0), (.10, .0), (.135, .05), (.155, .11), (.158, .118), (.148, .118), (.128, .06), (.10, .095), (.05, .115), (.001, .12)], 30, 0xa9854c); q = cos_(o); cc = np.tile(lin(0xa9854c), (len(q), 1)) * (1 + .3 * np.sin(np.arange(len(q)) * 2.4))[:, None]; cc[-90:] = lin(0xb08a4a) * .9; colora(o, cc); m = (mL + mR) / 2; metti(o, q + [m[0], m[1] - .02, m[2] - .055]); pz.append(o)
-        for i in range(9): a = i * 2.4; b = tornio([(.001, 0), (.028, .008), (.036, .024), (.026, .042), (.001, .048)], 12, int(rng.choice([0x7a2e2e, 0x8a6a2c, 0x5b2a3a]))); q = cos_(b); metti(b, q + [m[0] + .085 * math.sqrt(i / 9) * math.cos(a), m[1] - .02 + .085 * math.sqrt(i / 9) * math.sin(a), m[2] + .045]); pz.append(b)
-    if fig.get('bacino'): o = tornio([(.001, 0), (.05, .002), (.10, .025), (.135, .065), (.142, .068), (.137, .071), (.098, .034), (.001, .010)], 32, 0xb87a3a); m = (mL + mR) / 2; metti(o, cos_(o) + [m[0], m[1] - .01, m[2] + .0]); pz.append(o)
-    if fig.get('sacco'):
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20); o = bpy.context.object; o.name = 'sacco'; q = cos_(o); sp = sk.punto('petto', sk.c['spallaR']) + D; q = np.array([V(p) * (1 + .10 * noise.noise(V(p) * 2.2) + .035 * noise.noise(V(p) * 7)) for p in q]) * [.15, .27, .135]; q[:, 2] -= .5 * (q[:, 1] ** 2); metti(o, q + [sp[0] + .015, sp[1] + .05, sp[2] + .175]); colora(o, lin(0xa08a62)); pz.append(o)
+    for o in cose_: metti(o, cos_(o) + D); pz.append(o) # già nelle mani: vedi gesto()
     # --- pelle visibile, occhi, atlante ---
     vis = (som('testa', 'collo') > .3) | (som('mano', 'dita', 'punte', 'avambraccio') > .02) | (v0[:, 2] > sk.c['collo'][2] - .13 * k) & (np.abs(v0[:, 0]) < .19 * k) | (v0[:, 2] < max(.5, fig['tunica'] + .14) * k) & (som('stinco', 'piede', 'coscia') > .3)
     if fig.get('sacco'): vis |= som('braccio') > .5

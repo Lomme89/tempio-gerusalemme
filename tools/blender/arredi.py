@@ -153,7 +153,7 @@ def sacchi(s):
     for x, y, a, i in ((0, 0, 0, 0), (.42, .06, 1, 0), (.20, .36, 2, 0)): sacco_forma(s, .20, .60, True, M.Translation((x, y, 0)) @ M.Rotation(a, 4, 'Z') @ M.Rotation(.10 * (i + 1), 4, 'X'), [(.86, .78, .66), (.70, .60, .48), (.95, .88, .76)][a])
 # ---- casa
 def macina(s): # macina a sella: lastra incavata e pietra a pagnotta
-    s.sasso('basalto', (0, 0, .085), (.60, .34, .19), 3, 3, .10, .85); s.sasso('basalto', (.03, 0, .178), (.14, .33, .085), 5, 3, .03, col=(1.15, 1.1, 1.05), tondo=.95)
+    s.sasso('basalto', (0, 0, .085), (.60, .34, .19), 3, 3, .10, .85); s.sasso('basalto', (.14, 0, .178), (.14, .33, .085), 5, 3, .03, col=(1.15, 1.1, 1.05), tondo=.95)
     for i in range(260): a, r = u_(0, TAU), rnd.random() ** .5; s.palla('grano', (.24 * r * math.cos(a) - .05, .13 * r * math.sin(a), .147 + .004 * rnd.random()), .0055, misto((.62, .42, .17), (.80, .68, .45), rnd.random()), 4, 1.8)
 def forno(s):
     R, H, n, m = .58, .66, 72, 30; v, f, uv = [], [], []; bocca = lambda a, z: ((a / .42) ** 2 + max(0, z - .10) ** 2 / .055) < 1 # bocca verso -y

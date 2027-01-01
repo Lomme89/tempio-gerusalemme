@@ -7,13 +7,15 @@ Sito: https://lomme89.github.io/tempio-gerusalemme/ (si aggiorna a ogni push su 
 - `uomo_a` con capelli e barba di Tuftwork, 7,5 ms con 10 persone vicine (`scripts/costo-folla.mjs`).
 - Pannello: pianta a tutta larghezza, numeri uguali su pianta ed elenco.
 
+- Braccia e mani rifatte su tutte le figure (`tools/blender/ossa.py`): la presa decide polso, gomito e spalla, le dita si chiudono a contatto. Per provarne una: i limiti superati compaiono con ` !` nel registro di `persone.py`.
+- Mestieri in città: macinatrice, tessitrice, vasaio, mercante, pastore, guardia. Il corpo è di un'altra figura (`volto` in `persone.py`, `VOLTO` in `src/persone.js`); i posti sono in `elenco()`, gli oggetti in `src/arredi.js`. Niente impostor: versione media fino a 150 m, poi la sagoma.
 - Palazzi reali rifatti (`src/reggia.js`): sale, cortili, arredi, recinti con porte, vie d'accesso. Luce degli interni in `src/interni.js`: le stanze sono scatole scritte in `src/reggia-pianta.js`, da aggiornare se si spostano i muri.
 
 ## Da fare
 0. Palazzi: misurare i fotogrammi al secondo su una scheda grafica vera (provati solo con disegno via software) e rifare gli impostori se serve.
 1. Capelli e barba di Tuftwork per gli altri uomini, più lunga per anziano e sacerdoti.
 2. Attaccatura sulla fronte di `uomo_a`: ancora un po' netta.
-3. Stoffa strappata sulla spalla di `donna_a`, vicino alla giara; ombre a blocchi da vicinissimo.
+3. Ombre a blocchi da vicinissimo; il mantello di `anziano` copre ancora un po' la mano sul bastone.
 4. Da ricontrollare dopo i capelli: notte, `?leggero`, stabilità in movimento (`scripts/prova-moto.mjs`). Mai provato su un telefono vero.
 5. Chiedere agli autori di Tuftwork (plugin GPL) la licenza delle acconciature prodotte.
 
