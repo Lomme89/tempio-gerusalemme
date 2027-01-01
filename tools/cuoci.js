@@ -1,6 +1,6 @@
 // Fotografa i modelli iscritti in src/impostori.js coi loro materiali veri. La usa scripts/impostori.mjs nella pagina aperta con ?cuoci.
 import * as THREE from 'three'; import { daCuocere, direzione, base, LATO } from '/src/impostori.js';
-const SS = 2, LATI = { piante: 128, persone: 128, arredi: 64 };
+const SS = 2, LATI = { piante: 128, persone: 128, arredi: 64, animali: 64 };
 export const elenco = () => [...daCuocere].map(([n, v]) => [n, v.tipo]);
 const fine = `
   { vec3 nO = transpose( mat3( viewMatrix ) ) * normal; float hO = ( 2. - ( .01 / raggioC + gl_FragCoord.z * ( 4. - .01 / raggioC ) ) );

@@ -39,7 +39,7 @@ const testaF = `uniform mediump sampler2DArray vedute, forme, materie; uniform f
     float p = max( iF.a, 1e-5 ); iC = vec4( iC.rgb / p, iC.a / max( tot, 1e-5 ) ); iF /= p; iM /= p; if ( iC.a < SOGLIA ) discard;
     iV = vCentro + vMV * ( vQ + r * ( tt / p ) ); vec4 c = projectionMatrix * vec4( iV, 1. ); gl_FragDepth = clamp( c.z / c.w * .5 + .5, 0., 1. );
   }`;
-const PARTE = { piante: { SOGLIA: '.36', PASSI: 2, SCOSTA: '.35' }, arredi: { SOGLIA: '.42', PASSI: 2, SCOSTA: '.08' }, persone: { SOGLIA: '.42', PASSI: 2, SCOSTA: '.20' } };
+const PARTE = { piante: { SOGLIA: '.36', PASSI: 2, SCOSTA: '.35' }, arredi: { SOGLIA: '.42', PASSI: 2, SCOSTA: '.08' }, animali: { SOGLIA: '.42', PASSI: 2, SCOSTA: '.08' }, persone: { SOGLIA: '.42', PASSI: 2, SCOSTA: '.20' } };
 export const quadro = new THREE.PlaneGeometry(2, 2);
 /** Materiali di un modello: [visibile, profondità per le ombre], o null se non è stato fotografato. */
 export function materiali(atl, n) {
@@ -70,6 +70,6 @@ export function parte(atl, n, o = {}) { const m = materiali(atl, n); return m &&
 let attesa; export const atlanti = () => attesa; export const preparaAtlanti = k => (attesa = carica(k));
 async function carica(k) {
   const b = import.meta.env.BASE_URL + 'impostori/', out = { sfere: {} }; if (CUOCI) return out; Object.assign(out, await fetch(b + 'sfere.json').then(r => r.json()));
-  await Promise.all(['piante', 'arredi', 'persone'].map(async t => { const [vedute, forme, materie] = await Promise.all(['vedute', 'forme', 'materie'].map(x => k.loadAsync(`${b}${t}_${x}.ktx2`))); for (const x of [vedute, forme, materie]) x.onUpdate = () => { x.onUpdate = null; for (const m of x.mipmaps) m.data = null; }; // una volta sulla scheda, in memoria non servono
+  await Promise.all(['piante', 'arredi', 'animali', 'persone'].map(async t => { const [vedute, forme, materie] = await Promise.all(['vedute', 'forme', 'materie'].map(x => k.loadAsync(`${b}${t}_${x}.ktx2`))); for (const x of [vedute, forme, materie]) x.onUpdate = () => { x.onUpdate = null; for (const m of x.mipmaps) m.data = null; }; // una volta sulla scheda, in memoria non servono
     out[t] = { vedute, forme, materie }; })); return out;
 }

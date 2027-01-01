@@ -4,13 +4,15 @@ import { carica } from './modelli.js';
 import { Schiera, prepara } from './schiera.js';
 import { texture } from './materiali.js';
 import { atlanti, parte, iscrivi } from './impostori.js';
+import { conPelo, PELOSI, FINO, PELAME } from './pelo.js';
 
-export const NOMI = ['pithos', 'pithos_b', 'anfora', 'brocca', 'ciotole', 'cocci', 'cesta_alta', 'cesta_bassa', 'melagrane', 'fichi', 'olive', 'cesta_grano', 'cesta_pani', 'sacco', 'sacco_grano', 'sacchi', 'macina', 'forno', 'fascina', 'catasta', 'scala', 'sgabello', 'telaio', 'stuoia', 'stuoia_rotolo', 'rullo', 'panni', 'tettoia', 'paglia_terra', 'covone', 'sassi', 'sedile', 'abbeveratoio', 'pala', 'bastoni', 'capra', 'capra_nera', 'capra_bianca', 'pecora', 'pecora_b', 'asino', 'asino_b', 'muretto', 'vite', 'fico', 'roccia'];
-const INGOMBRO = { pithos: .27, pithos_b: .25, anfora: .16, cesta_alta: .2, sacco: .2, sacchi: .42, sacco_grano: .22, forno: .6, catasta: .45, macina: .28, sedile: .42, abbeveratoio: .45, melagrane: .25, fichi: .22, olive: .22, sgabello: .2, telaio: .3, covone: .15, fascina: .3, capra: .3, capra_nera: .38, capra_bianca: .3, pecora: .32, pecora_b: .32, asino: .55, asino_b: .45, muretto: .5, vite: .3, fico: .45, roccia: 1 };
+export const NOMI = ['pithos', 'pithos_b', 'anfora', 'brocca', 'ciotole', 'cocci', 'cesta_alta', 'cesta_bassa', 'melagrane', 'fichi', 'olive', 'cesta_grano', 'cesta_pani', 'sacco', 'sacco_grano', 'sacchi', 'macina', 'forno', 'fascina', 'catasta', 'scala', 'sgabello', 'telaio', 'stuoia', 'stuoia_rotolo', 'rullo', 'panni', 'tettoia', 'paglia_terra', 'covone', 'sassi', 'sedile', 'abbeveratoio', 'pala', 'bastoni', 'capra', 'capra_nera', 'capra_bianca', 'becco', 'pecora', 'pecora_b', 'pecora_giace', 'montone', 'agnello', 'asino', 'asino_b', 'asinello', 'mulo', 'cavallo', 'dromedario', 'dromedario_giace', 'bue', 'cane', 'cane_giace', 'colomba', 'colomba_b', 'pavone', 'muretto', 'vite', 'fico', 'roccia'];
+const POCHI = new Set(['dromedario', 'dromedario_giace', 'cavallo', 'mulo', 'bue', 'pavone', 'montone', 'becco', 'colomba', 'colomba_b']); // rari o minuscoli: niente vedute per gli impostori
+const INGOMBRO = { pithos: .27, pithos_b: .25, anfora: .16, cesta_alta: .2, sacco: .2, sacchi: .42, sacco_grano: .22, forno: .6, catasta: .45, macina: .28, sedile: .42, abbeveratoio: .45, melagrane: .25, fichi: .22, olive: .22, sgabello: .2, telaio: .3, covone: .15, fascina: .3, capra: .3, capra_nera: .38, capra_bianca: .3, pecora: .32, pecora_b: .32, becco: .3, pecora_giace: .4, montone: .34, agnello: .2, asino: .55, asino_b: .45, asinello: .32, mulo: .6, cavallo: .62, dromedario: .85, dromedario_giace: .9, bue: .6, cane: .22, cane_giace: .3, pavone: .2, muretto: .5, vite: .3, fico: .45, roccia: 1 };
 const materie = {}, materia = n => materie[n] ??= (() => {
   const piano = { frutta: .55, grano: .8, buio: .25 }[n]; // i colori nei vertici sono dimezzati per stare fra 0 e 1
   if (piano) return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: piano, side: THREE.DoubleSide, color: new THREE.Color(2, 2, 2), name: n });
-  const { map, normalMap, arm } = texture(n); return new THREE.MeshStandardMaterial({ map, normalMap, aoMap: arm, roughnessMap: arm, vertexColors: true, side: THREE.DoubleSide, color: n === 'ramo' ? new THREE.Color(3.3, 2.75, 2.1) : new THREE.Color(2, 2, 2), normalScale: new THREE.Vector2(1, n === 'tela' ? .7 : 1), name: n });
+  const { map, normalMap, arm } = texture(n); return new THREE.MeshStandardMaterial({ map, normalMap, aoMap: arm, roughnessMap: arm, vertexColors: true, side: THREE.DoubleSide, color: n === 'ramo' ? new THREE.Color(3.3, 2.75, 2.1) : new THREE.Color(...(n === 'vello' || n === 'manto' ? PELAME : [2, 2, 2])), normalScale: new THREE.Vector2(1, n === 'tela' ? .7 : 1), name: n });
 })();
 
 export async function creaArredi(elenco) {
@@ -19,8 +21,8 @@ export async function creaArredi(elenco) {
     const [{ scene }, atl] = await Promise.all([carica('arredi/' + n), atlanti()]), q = elenco.filter(p => p.t === n), parti = { v: [], l: [], x: [] }; let raggio = 0;
     scene.updateMatrixWorld(true); scene.traverse(o => { if (!o.isMesh) return; const nome = o.name.replace(/_\d+$/, ''), l = /_([lx])$/.exec(nome)?.[1] ?? 'v', geo = o.geometry; geo.computeBoundingSphere(); raggio = Math.max(raggio, geo.boundingSphere.radius + geo.boundingSphere.center.length() * .3); parti[l].push([geo, materia(nome.replace(/_[lx]$/, '')), { nome: 'arredo_' + n }]); });
     const { mm, centri } = prepara(q, p => (p.m = new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(p.i ?? 0, p.r, 0, 'YXZ')), new THREE.Vector3(p.s, p.s, p.s))), raggio * 1.4);
-    iscrivi('arredi', n, parti.v); const lontano = parte(atl, n) ?? (parti.x.length ? parti.x : null);
-    new Schiera(g, { mm, centri, gradi: [{ fino: 10 + raggio * 15, max: 90, parti: parti.v }, { fino: lontano ? 18 + raggio * 34 : 90 + raggio * 420, parti: parti.l }, ...(lontano ? [{ fino: 90 + raggio * 420, parti: lontano }] : [])] });
+    if (!POCHI.has(n)) iscrivi(PELOSI.has(n) ? 'animali' : 'arredi', n, parti.v); const lontano = parte(atl, n) ?? (parti.x.length ? parti.x : null);
+    new Schiera(g, { mm, centri, gradi: [...(PELOSI.has(n) ? [{ fino: FINO, max: 24, parti: conPelo(parti.v) }] : []), { fino: 10 + raggio * 15, max: 90, parti: parti.v }, { fino: lontano ? 18 + raggio * 34 : /^colomba/.test(n) ? 70 : 90 + raggio * 420, parti: parti.l }, ...(lontano ? [{ fino: 90 + raggio * 420, parti: lontano }] : [])] });
   }));
   // Chi cammina urta solo gli oggetti attorno a sé
   const qui = new THREE.Vector3(1e9, 0, 0), solidi = elenco.filter(p => INGOMBRO[p.t]); let vicini = [];
@@ -29,7 +31,7 @@ export async function creaArredi(elenco) {
 }
 
 /** Dove sta ogni cosa. case_: [{tipo, m}], posti: facciate e cortili trovati da abitato.js, terra(x, z): quota visibile. */
-export function disponi({ case_, facciate, cortili, terra, corte, YG, vie = [], pascoli = [], piazze = [], valle = [] }) {
+export function disponi({ case_, facciate, cortili, terra, corte, YG, vie = [], pascoli = [], piazze = [], valle = [], gente = [] }) {
   let sm = 4242; const rnd = () => (sm = sm * 16807 % 2147483647) / 2147483647, fra = (a, b) => a + rnd() * (b - a), uno = l => l[Math.floor(rnd() * l.length)], out = [];
   const metti = (t, x, y, z, r = rnd() * 6.28, s = fra(.9, 1.1), i = 0) => out.push({ t, x, y, z, r, s, i, raggio: (INGOMBRO[t] ?? 0) * s }), v = new THREE.Vector3(), e = new THREE.Euler();
   const locale = m => { e.setFromRotationMatrix(new THREE.Matrix4().extractRotation(m), 'YXZ'); const ry = e.y; return (t, x, y, z, r = rnd() * 6.28, s = fra(.9, 1.1), i = 0) => { v.set(x, y, z).applyMatrix4(m); metti(t, v.x, v.y, v.z, ry + r, s, i); }; };
@@ -64,7 +66,7 @@ export function disponi({ case_, facciate, cortili, terra, corte, YG, vie = [], 
   // Asini con le ceste per strada
   for (const v of vie) if (v.tipo === 'principale') for (let i = 6; i < v.p.length - 3; i += 13 + Math.floor(rnd() * 9)) { const [x, z] = v.p[i], q = v.p[i + 1], d = Math.atan2(q[0] - x, q[1] - z), o = (rnd() < .5 ? -1 : 1) * v.w * .27, X = x + Math.cos(d) * o, Z = z - Math.sin(d) * o; metti(rnd() < .75 ? 'asino' : 'asino_b', X, terra(X, Z), Z, d + (rnd() < .5 ? Math.PI : 0), fra(.95, 1.04)); }
   // Greggi al pascolo sui pendii
-  for (const [x, z, n] of pascoli) for (let i = 0; i < n; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (4 + n * .35), X = x + Math.cos(a) * d * 1.5, Z = z + Math.sin(a) * d, y = terra(X, Z); if (Math.abs(terra(X + .6, Z) - y) < .3 && Math.abs(terra(X, Z + .6) - y) < .3) metti(uno(['pecora', 'pecora', 'pecora_b', 'pecora', 'capra', 'capra_nera']), X, y, Z, 1.2 + fra(-1.3, 1.3), fra(.85, 1.08)); }
+  for (const [x, z, n] of pascoli) for (let i = 0; i < n; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * (4 + n * .35), X = x + Math.cos(a) * d * 1.5, Z = z + Math.sin(a) * d, y = terra(X, Z); if (Math.abs(terra(X + .6, Z) - y) < .3 && Math.abs(terra(X, Z + .6) - y) < .3) { const t = i === 0 ? 'montone' : i === 1 ? 'becco' : uno(['pecora', 'pecora', 'pecora_b', 'pecora_giace', 'pecora', 'capra', 'capra_nera', 'pecora_b', 'agnello']); metti(t, X, y, Z, 1.2 + fra(-1.3, 1.3), fra(.88, 1.06)); } }
   for (const [t, x, z, r, s] of valle) metti(t, x, terra(x, z) - (t === 'roccia' ? .12 : .05), z, r, s); // terrazze, vigne, fichi e rocce fuori le mura (Isa 5:1, 2; Mt 21:28)
   // Terra battuta attorno alle case: sassi, cocci, paglia, legna
   for (const { m } of case_) { const q = new THREE.Vector3(); for (let i = 0; i < 5; i++) { const lato = Math.floor(rnd() * 3), u = fra(-3.4, 3.4); q.set(lato === 0 ? -4.1 : lato === 1 ? 4.1 : u, 0, lato < 2 ? u * .8 : -3.5).applyMatrix4(m); metti(uno(['sassi', 'sassi', 'sassi', 'cocci', 'paglia_terra', 'paglia_terra', 'fascina', 'covone', 'pithos_b', 'catasta']), q.x, terra(q.x, q.z), q.z, undefined, fra(.7, 1.15)); } }
@@ -72,5 +74,28 @@ export function disponi({ case_, facciate, cortili, terra, corte, YG, vie = [], 
   // Grande cortile: sedili lungo i muri, ceste e fagotti accanto ai gruppi
   for (const [x, z, r] of corte.sedili) { metti('sedile', x, YG, z, r, 1); if (rnd() < .35) metti(uno(['cesta_alta', 'sacco', 'anfora', 'cesta_pani']), x + Math.cos(r) * .95, YG, z - Math.sin(r) * .95); }
   for (const p of corte.gruppi) if (rnd() < .5) metti(uno(['cesta_alta', 'cesta_pani', 'cesta_bassa', 'sacco', 'melagrane', 'anfora']), p.x + fra(.5, .8) * uno([-1, 1]), YG, p.z + fra(-.4, .4));
-  return out;
+  fauna({ case_, cortili, piazze, vie, pascoli, corte, terra, gente, out, metti, YG }); return out;
+}
+
+/** Animali aggiunti, ognuno con il suo passo (docs/FONTI.md, "Animali"). Numeri a parte, così il resto della città non si sposta. */
+function fauna({ case_, cortili, piazze, vie, pascoli, terra, gente, out, metti }) {
+  let sm = 977; const rnd = () => (sm = sm * 16807 % 2147483647) / 2147483647, fra = (a, b) => a + rnd() * (b - a), uno = l => l[Math.floor(rnd() * l.length)], v = new THREE.Vector3();
+  const libero = (x, z, r) => !out.some(p => p.raggio && Math.abs(p.x - x) < 3 && Math.hypot(p.x - x, p.z - z) < p.raggio + r + .08) && !gente.some(p => Math.abs(p.x - x) < 3 && Math.hypot(p.x - x, p.z - z) < .32 + r), piano = (x, z, r, m) => { const y = terra(x, z); return [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => Math.abs(terra(x + a, z + b) - y) < m); };
+  const posa = (t, x, z, r, s = fra(.95, 1.04), m = .22) => { const R = INGOMBRO[t] ?? .12; if (!libero(x, z, R) || !piano(x, z, R, m)) return false; metti(t, x, terra(x, z), z, r, s); return true; }, colombe = (x, z, n, r) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.28, d = r * Math.sqrt(rnd()); posa(rnd() < .6 ? 'colomba_b' : 'colomba', x + Math.cos(a) * d, z + Math.sin(a) * d, rnd() * 6.28, fra(.92, 1.08), .05); } };
+  const presso = (t, x, z, r, giro) => { for (let i = 0; i < 14; i++) { const a = rnd() * 6.28, d = r * Math.sqrt(rnd()); if (posa(t, x + Math.cos(a) * d, z + Math.sin(a) * d, giro ?? rnd() * 6.28)) return true; } return false; };
+  // Porte: piccioni attorno al grano, un cane che cerca avanzi; alla porta delle Acque e a quella dei Cavalli chi viene da lontano (1Re 10:2, 28)
+  for (const q of piazze) { const d = Math.atan2(q.nx, q.nz), P = (u, w) => [q.x + q.tx * u + q.nx * w, q.z + q.tz * u + q.nz * w]; colombe(...P(-5.4, 10.4), 9, 1.5); colombe(...P(3.2, 7.4), 5, .9); presso('cane', ...P(9.5, 10.5), 2); presso('cane_giace', ...P(-9.6, 4.8), 1.6);
+    if (q.nome === 'ispezione' || q.nome === 'occidentale') { presso('dromedario', ...P(-3.5, 15), 2.5, d + 2.2); presso('dromedario_giace', ...P(1.5, 16), 2.5, d + 1.2); presso('dromedario_giace', ...P(6, 15), 2.5, d - .6); }
+    if (q.nome === 'cavalli') { presso('cavallo', ...P(-4.5, 15), 2.5, d + 1.4); presso('cavallo', ...P(-1.5, 16), 2.5, d + 1.7); presso('mulo', ...P(5, 15), 2.5, d - 1.2); }
+    if (q.nome === 'pecore') { for (const t of ['pecora_b', 'montone', 'pecora_b', 'agnello', 'pecora_giace']) presso(t, ...P(4, 15), 3); } } // Ne 3:1
+  // Strade: cani randagi, piccioni a terra, qualche asina con il puledro
+  for (const w of vie) if (w.tipo !== 'gradini') for (let i = 9; i < w.p.length - 3; i += w.tipo === 'principale' ? 17 : 23) { const [x, z] = w.p[i], q = w.p[i + 1], d = Math.atan2(q[0] - x, q[1] - z), k = (rnd() < .5 ? -1 : 1) * w.w * .36, X = x + Math.cos(d) * k, Z = z - Math.sin(d) * k, c = rnd(); if (c < .3) posa('cane', X, Z, d + (rnd() < .5 ? 3.14 : 0) + fra(-.4, .4)); else if (c < .5) posa('cane_giace', X, Z, d + fra(-.5, .5)); else if (c < .8) colombe(X, Z, 5, 1); else if (w.tipo === 'principale' && posa('asino_b', X, Z, d)) presso('asinello', X, Z, 1.9, d + fra(-.3, .3)); }
+  // Cortili e tetti: piccioni; l'agnello allevato in casa (2Sa 12:3)
+  for (const { x, z } of cortili) { if (rnd() < .55) colombe(x, z, 4, 1.6); if (rnd() < .3) presso('agnello', x, z, 1.9); }
+  const TETTO = [[1.6, 2.98, 1.9], [1.5, 2.88, -1.9], [-1.6, 3.03, 1.8], [0, 5.38, 1.7], [1.8, 2.98, .6], [-2, 2.78, 1.9], [1.7, 2.93, 1.2], [-1.4, 2.73, 1.9], [-1.2, 2.63, 1.9], [-1.2, 5.63, 1]];
+  for (const { tipo, m } of case_) if (rnd() < .13) for (let i = 0, n = 2 + Math.floor(rnd() * 4); i < n; i++) { const [a, y, b] = TETTO[tipo]; v.set(a + fra(-.7, .7), y, b + fra(-.5, .5)).applyMatrix4(m); metti(rnd() < .5 ? 'colomba' : 'colomba_b', v.x, v.y, v.z, rnd() * 6.28, fra(.92, 1.08)); }
+  // Casa del re: pavoni presso la vasca (1Re 10:22), cavalli e la mula alla porta (1Re 1:33; 10:26)
+  for (const [t, x, z, r] of [['pavone', -3.4, 190.6, 1.2], ['pavone', 7.4, 184.2, -1.9], ['cavallo', 28.5, 197.2, 1.9], ['cavallo', 28.6, 199.6, 1.5], ['mulo', 28.4, 212.4, 1.4]]) posa(t, x, z, r) || presso(t, x, z, 1.8, r);
+  // Fuori le mura: la coppia di buoi e l'asina con il puledro
+  pascoli.forEach(([x, z, n], i) => { const R = 9 + n * .4, a = fra(0, 6.28); if (i % 2) { const X = x + Math.cos(a) * R, Z = z + Math.sin(a) * R; for (const k of [0, 1.9]) posa('bue', X + k, Z + k * .3, fra(-.25, .25) + 1, undefined, .5); } else if (posa('asino_b', x + Math.cos(a) * R, z + Math.sin(a) * R, a, undefined, .5)) posa('asinello', x + Math.cos(a) * R + 1.5, z + Math.sin(a) * R + .5, a + .4, undefined, .5); });
 }

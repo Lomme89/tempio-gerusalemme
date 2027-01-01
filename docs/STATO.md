@@ -9,15 +9,18 @@ Sito: https://lomme89.github.io/tempio-gerusalemme/ (si aggiorna a ogni push su 
 
 - Braccia e mani rifatte su tutte le figure (`tools/blender/ossa.py`): la presa decide polso, gomito e spalla, le dita si chiudono a contatto. Per provarne una: i limiti superati compaiono con ` !` nel registro di `persone.py`.
 - Mestieri in città: macinatrice, tessitrice, vasaio, mercante, pastore, guardia. Il corpo è di un'altra figura (`volto` in `persone.py`, `VOLTO` in `src/persone.js`); i posti sono in `elenco()`, gli oggetti in `src/arredi.js`. Niente impostor: versione media fino a 150 m, poi la sagoma.
+- Abiti rifatti sulla tavola di WOL (`tunica`, `meil`, `scialle`, `telo`, `anello` in `tools/blender/persone.py`). La stoffa che finisce nelle mani viene spostata da `libera`: il registro dice quanti triangoli restano, l'obiettivo è 0. La pelle scoperta dalle maniche risalite torna visibile da sola.
+- Animali rifatti (`tools/blender/animali.py`, serve scikit-image): 22 modelli da un campo di distanze. Pelo da vicino in `src/pelo.js`, posti in `fauna()` di `src/arredi.js`. Gli impostor pelosi hanno un atlante loro (`animali_*`); i rari e i piccioni (`POCHI`) non ne hanno.
 - Palazzi reali rifatti (`src/reggia.js`): sale, cortili, arredi, recinti con porte, vie d'accesso. Luce degli interni in `src/interni.js`: le stanze sono scatole scritte in `src/reggia-pianta.js`, da aggiornare se si spostano i muri.
 - Ritmo, riflessi e ombre del fuoco (`src/ritmo.js`, `src/specchi.js`, `coperta` in `src/notte.js`): vedi la fine di `STUDIO_RESA.md`. Guadagno da misurare su una scheda vera con `?misura`
 - Notte e raggi di luce (`src/notte.js`, `src/raggi.js`): luna piena, stelle, crepuscolo, lucerne nelle case, fuoco dell'altare, fasci di sole nelle sale. Le luci notturne si aggiungono sull'immagine in `src/resa.js`; le lucerne sono due per punto in una mappa di 1,5 m. Le scatole delle sale vengono da `src/reggia-pianta.js`.
 
 ## Da fare
 0. Palazzi: misurare i fotogrammi al secondo su una scheda grafica vera (provati solo con disegno via software) e rifare gli impostori se serve.
+0b. Misurare su un telefono vero il costo del pelo (6 gusci entro 7 m; 14 entro 11 m sul computer).
 1. Capelli e barba di Tuftwork per gli altri uomini, più lunga per anziano e sacerdoti.
 2. Attaccatura sulla fronte di `uomo_a`: ancora un po' netta.
-3. Ombre a blocchi da vicinissimo; il mantello di `anziano` copre ancora un po' la mano sul bastone.
+3. Ombre a blocchi da vicinissimo.
 4. Da ricontrollare dopo i capelli: notte, `?leggero`, stabilità in movimento (`scripts/prova-moto.mjs`). Mai provato su un telefono vero.
 5. Chiedere agli autori di Tuftwork (plugin GPL) la licenza delle acconciature prodotte.
 

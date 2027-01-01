@@ -107,6 +107,7 @@ Gesti e mestieri da WOL e dalla Bibbia:
 - Corpi, volti, pelli, occhi, capelli e base delle barbe: MPFB 2.0.18 (2.0.19 per le pose attuali) / MakeHuman, pacchetti "system assets", "skins02" e "bodyparts05" (CC0). Il programma MPFB è GPL e non è incluso nel progetto.
 - Pelle dei volti, sopracciglia, ciocche di capelli e barba, iridi: dipinte con GPT Images sulle nostre teste 3D (`riferimenti/volti/PROMPT.md`, originali in `asset/volti`). Nessuna persona reale.
 - Abiti, ciocche, sandali e oggetti: modellati e simulati per questo progetto (`tools/blender/persone.py`).
+- Pelo degli animali visti da vicino (`src/pelo.js`): gusci e pinne, da Lengyel, Praun, Finkelstein e Hoppe, «Real-Time Fur over Arbitrary Surfaces», 2001 (https://hhoppe.com/proj/fur/); riflesso lungo il pelo secondo Kajiya e Kay, 1989. Non abbiamo trovato una descrizione di Rockstar del pelo di Red Dead Redemption 2.
 
 ## Arredi, oggetti e animali
 
@@ -124,7 +125,40 @@ Le tavole in `riferimenti/` sono immagini generate (ChatGPT e Gemini): guidano f
 | Utensili | recipienti, palette, scodelle, forchettoni (1Re 7:45; 2Cr 4:16) | forme illustrative |
 | Macina | a mano, a sella | la tavola mostrava una macina rotante, più tarda |
 
-Tutto illustrativo: oggetti di case, cortili e tetti; mercato e anziani alle porte (idea da Ru 4:1, 2); spiazzi spianati dentro le porte; bandelle dei battenti (chiodi di ferro: 1Cr 22:3); capre, pecore, asini; muretti, vigne e fichi in valle.
+Tutto illustrativo: oggetti di case, cortili e tetti; mercato e anziani alle porte (idea da Ru 4:1, 2); spiazzi spianati dentro le porte; bandelle dei battenti (chiodi di ferro: 1Cr 22:3); muretti, vigne e fichi in valle.
+
+## Abiti
+Fonte principale: WOL, *Perspicacia*, «Abbigliamento» (1200001224), con la sua tavola. Nessun capo di Gerusalemme del X secolo a.E.V. è conservato: tagli, colori e pieghe sono una ricostruzione.
+
+| Capo | Che cosa seguiamo | Chi lo porta nella scena |
+|---|---|---|
+| Kuttòneth (tunica) | mezze maniche o maniche lunghe, al ginocchio o alla caviglia; più corta per chi lavora | tutti |
+| Me'il | senza maniche, sopra la tunica, spesso aperto davanti (1Sa 2:19; 15:27; 18:4; 24:4) | un uomo, l'anziano |
+| Simlàh (mantello) | rettangolo di stoffa sulla spalla sinistra, braccio destro libero; tolto per lavorare | un uomo, il pastore |
+| Cintura o fascia | stoffa ripiegata, annodata davanti | quasi tutti |
+| Scialle della donna | sul capo, lungo dietro le spalle (Ge 24:65; 38:14) | le donne |
+| Frange e cordoncino blu | sull'orlo del manto (Nu 15:38-41; De 22:12) | gli uomini con il manto |
+
+Lana e lino, tinte e righe: Gdc 5:30. Lunghezze esatte, disegno delle righe e nodo sono ipotesi.
+
+## Animali
+Modelli in `tools/blender/animali.py`, pelo in `src/pelo.js`. Le voci sono di *Perspicacia* su WOL. Pose, numeri e posti nella scena sono illustrativi.
+
+| Animale | Che cosa seguiamo | Dove sta |
+|---|---|---|
+| Capra (1200001726) | capra siriaca: orecchie lunghe e pendenti, corna curve all'indietro, di solito nera; le macchiate erano l'eccezione (Ge 30:32, 35) | cortili, pascoli |
+| Pecora (1200003981) | razza dalla coda larga e grassa (Eso 29:22; Le 3:9), per lo più bianca (Ge 30:32); agnello allevato in casa (2Sa 12:3) | pascoli, cortili, Porta delle Pecore (Ne 3:1) |
+| Asino (1200000440) | criniera corta, orecchie lunghe, ciuffo in fondo alla coda | strade, porte, cortili |
+| Mula (1200003132) | cavalcatura reale (2Sa 13:29; 1Re 1:33) | casa del re, Porta dei Cavalli |
+| Cavallo (1200002083) | 1Re 10:26, 28 | casa del re, Porta dei Cavalli |
+| Dromedario (1200000871) | carovana con balsamo, oro e pietre (1Re 10:2) | dentro due porte |
+| Bue (1200000838) | bestiame per il lavoro e i sacrifici (1Re 8:63) | pascoli |
+| Cane (1200001209) | randagio, in cerca di avanzi (Eso 22:31; 1Re 14:11; Sl 59:6, 14, 15) | strade, porte |
+| Colombe e piccioni (1200001216, 1200003483) | piccione selvatico (Isa 60:8) | piazze, cortili, tetti |
+| Pavone (1200003410) | portato dalle navi di Tarsis (1Re 10:22) | cortile della casa del re |
+
+- Ipotesi: la razza degli animali del tempo di Salomone non è documentata in dettaglio; la pecora segue l'awassi di oggi. Dove sostassero carovane, cavalli e pavoni non è scritto.
+- Riscontro archeologico sugli animali nella Gerusalemme dell'Età del Ferro: L. Sapir-Hen, Y. Gadot, I. Finkelstein, «Animal Economy in a Temple City and Its Countryside» (https://cris.haifa.ac.il/en/publications/animal-economy-in-a-temple-city-and-its-countryside-iron-age-jeru/). Le nostre proporzioni fra specie non ne derivano.
 
 ## Strade: riscontri archeologici
 - Via anulare parallela alle mura, con case addossate al muro, e vicoli radiali: schema tipico delle città di Giuda del IX-VII sec. a.E.V. (Beersheba, Tell en-Nasbeh, Tell Beit Mirsim, Bet-Semes). A Beersheba le vie sono larghe circa 2,5 m, con canalette per l'acqua piovana: https://en.wikipedia.org/wiki/Tel_Be'er_Sheva . A Gerusalemme non è dimostrata: qui è un'ipotesi per analogia, e quelle città sono in parte più tarde di Salomone.

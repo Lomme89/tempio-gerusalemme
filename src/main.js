@@ -115,7 +115,7 @@ const [tempio, citta] = await Promise.all([creaTempio(), creaCitta()]), terreno 
 terreno.traverse(o => { if (o.isMesh && o !== terreno) suoli.push(o); }); citta.gruppo.traverse(o => { if (o.isMesh && [M.selciato, M.battuto, M.lastre].includes(o.material)) suoli.push(o); });
 await avanza(1, 'Alzo le mura');
 const quote = creaQuote(suoli.filter(o => o.isMesh)), aTerra = (x, z) => quote(x, z, citta.posti.terra(x, z) + .8) ?? citta.posti.terra(x, z), PASCOLI = [[262, 250, 26], [285, 60, 18], [150, 640, 16], [-95, 300, 20], [330, 420, 22], [110, 900, 14]], persone = await creaPersone(citta.vie, quote, citta.posti.case_, citta.posti.piazze, citta.posti.cortili, PASCOLI);
-const arredi = await creaArredi(disponi({ ...citta.posti, terra: aTerra, pascoli: PASCOLI, YG: YG + .1, corte: { sedili: citta.posti.sedili, gruppi: persone.userData.elenco.filter(p => p.y > YG - .5 && p.y < YG + .5) } }));
+const arredi = await creaArredi(disponi({ ...citta.posti, terra: aTerra, pascoli: PASCOLI, YG: YG + .1, gente: persone.userData.elenco, corte: { sedili: citta.posti.sedili, gruppi: persone.userData.elenco.filter(p => p.y > YG - .5 && p.y < YG + .5) } }));
 scena.add(terreno, tempio.gruppo, citta.gruppo, persone, arredi); if (!senza.has('lontananze')) scena.add(await creaLontananze());
 fumo = creaFumo(new THREE.Vector3(96.6 * C, 9.6 * C, 0)); const suoloVivo = creaSuolo(); scena.add(suoloVivo.gruppo);
 await avanza(1, 'Chiamo gli abitanti');

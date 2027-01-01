@@ -1,4 +1,4 @@
-// Vedute di piante, oggetti e persone per gli impostor -> public/impostori (KTX2 a strati). Con il server acceso: node scripts/impostori.mjs [cartella per le prove] [un solo tipo: piante, arredi o persone]
+// Vedute di piante, oggetti e persone per gli impostor -> public/impostori (KTX2 a strati). Con il server acceso: node scripts/impostori.mjs [cartella per le prove] [un solo tipo: piante, arredi, animali o persone]
 import { chromium } from 'playwright-core'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { execFile } from 'child_process'; import { promisify } from 'util'; import { PNG } from 'pngjs';
 const b = await chromium.launch({ channel: 'msedge', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 400, height: 300 } }); p.on('console', m => /error|warn/.test(m.type()) && console.log(m.text().slice(0, 700))); p.on('pageerror', e => console.log('ERRORE', e.message));
 await p.goto('http://127.0.0.1:5190/?cuoci'); await p.waitForFunction(() => window.app, null, { timeout: 60000 }); await p.evaluate(() => app.renderer.setAnimationLoop(null));
