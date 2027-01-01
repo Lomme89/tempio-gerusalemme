@@ -90,6 +90,8 @@ export function creaUI({ LUOGHI, RACCONTI, vie, case_, vicine, su }) {
     if (cammina) { mini.setAttribute('transform', `scale(1.5) translate(${-p.x.toFixed(2)} ${-p.z.toFixed(2)})`); freccia.setAttribute('transform', `rotate(${a.toFixed(1)})`); const n = posto(p.x, p.z); if (n !== dove) { dove = n; $('#dove').textContent = n; } return; }
     if (!M) return; const [x, y] = su_(p.x, p.z); occhio.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${a.toFixed(1)}deg)`;
   }
+  // Mentre si sceglie la partenza, ogni punto della pianta è buono
+  quadro.addEventListener('click', e => { if (!M || e.target.closest('.punti') || !document.body.classList.contains('scegli')) return; const b = quadro.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; if (stretto.matches) apriPannello(false); su.punto((x - M[4]) / M[0], (y - M[5]) / M[3]); });
   const stato = (l, r) => { scelto = l; racconto = r ?? null; if (l && !r && !cerca) gruppo = l.g; if (r) { gruppo = 'Racconti'; cerca = $('#cerca').value = ''; } if (l && stretto.matches) apriPannello(false); mostra(); scheda(); };
-  mostra(); return { stato, segui, passi };
+  mostra(); return { stato, segui, passi, posto, stringi: () => { if (stretto.matches) apriPannello(false); } };
 }

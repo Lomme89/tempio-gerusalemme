@@ -107,7 +107,7 @@ export class Resa extends Pass {
         gl_FragColor=vec4(c*(1.-.28*dot(v,v)),1.); }`);
     this.quad = new FullScreenQuad(this.ao); this.un = un; this.scenaFumo = new THREE.Scene(); this.scenaFumo.add(fumo); fumo.material.uniforms.prof = un.prof; fumo.material.uniforms.px = this.pxFuori; fumo.material.uniforms.inv = un.inv;
   }
-  setSize(w, h) { this.w0 = w; this.h0 = h; this.pxFuori.value.set(1 / w, 1 / h); for (const k of Object.keys(this.livelli)) if (+k !== 1) { this.butta(this.livelli[k]); delete this.livelli[k]; } this.misura(this.livelli[1], w, h); this.usa(1); this.ponte = null; this.n = 0; this.visto = false; }
+  setSize(w, h) { w = Math.floor(w); h = Math.floor(h); this.w0 = w; this.h0 = h; this.pxFuori.value.set(1 / w, 1 / h); for (const k of Object.keys(this.livelli)) if (+k !== 1) { this.butta(this.livelli[k]); delete this.livelli[k]; } this.misura(this.livelli[1], w, h); this.usa(1); this.ponte = null; this.n = 0; this.visto = false; }
   butta(l) { l.rs.depthTexture.dispose(); for (const r of Object.values(l).flat()) r.dispose(); }
   misura(l, w, h) { for (const r of [l.rs, l.ra, l.rc, ...l.h]) r.setSize(w, h); for (const r of [l.rm, l.rg, l.rv]) r.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); }
   usa(s) { const l = this.livelli[s]; this.livelli[this.scala] && (this.livelli[this.scala].h = this.h); Object.assign(this, l); this.scala = s; this.w = l.rs.width; this.hh = l.rs.height; this.un.px.value.set(1 / this.w, 1 / this.hh); this.un.prof.value = l.rs.depthTexture; this.un.col.value = l.rs.texture; this.ao.uniforms.geom.value = l.rg.texture; this.acc.uniforms.nuovo.value = this.moto.uniforms.nuovo.value = l.rc.texture; this.mix.uniforms.fasci.value = l.rv.texture; this.mix.uniforms.pxAo2.value.set(2 / this.w, 2 / this.hh); }
