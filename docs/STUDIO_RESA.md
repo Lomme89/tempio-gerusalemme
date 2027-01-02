@@ -223,7 +223,7 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 
 ## Capelli, barbe e teste dei bambini
 - **Uomini e ragazzo:** le strisce fatte con Tuftwork su `uomo_a` trapiantate su ogni testa (stessa maglia, quindi ogni striscia segue la pelle su cui nasce). Lunghezze in `CHIOMA`, barba da `FIG`.
-- **Donne:** riga in mezzo e capelli raccolti sulla nuca, sempre sotto il velo. **Bambina:** treccia appoggiata alla tunica. Scelta nostra, non documentata. Strisce a strati, peluria corta all'attaccatura (pratica comune nei giochi [ricerca, solo riassunto]).
+- **Donne:** riga in mezzo e capelli raccolti sulla nuca, sempre sotto il velo. Sotto la riga c'è uno strato pettinato all'indietro, e le ciocche partono dal 5% del disegno: prima è quasi trasparente e lasciava una pelata. **Bambina:** treccia appoggiata alla tunica. Scelta nostra, non documentata. Strisce a strati, peluria corta all'attaccatura (pratica comune nei giochi [ricerca, solo riassunto]).
 - **Sopracciglia** a peli singoli; solo ciglia superiori: quelle inferiori facevano una riga di trucco.
 - **Come si rifà:** `persone.py` con `ESPR=1`, `espressioni.py`, `capelli.py`; il foglio con `foglio_pelo.py` (poi KTX2 ETC1S, 2048 e 256, `asset/capelli/foglio.png`). Nei GLB il pelo non c'è più (`togli_pelo.py`); i vecchi `asset/modelli/persone/*_pelo.webp` non servono.
 - **Teste dei bambini** (`RITOCCO` in `umani.py`): larghezza agli zigomi da 13,6 a 12,7 cm (bambino) e da 13,0 a 12,1 (bambina), fronte più bassa, sottogola tolto. Valori a occhio contro gli adulti: le tabelle di Farkas non erano raggiungibili.

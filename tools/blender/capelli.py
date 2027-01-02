@@ -66,7 +66,7 @@ def raccolti(T, P, rg, treccia):
     nuca = v[T.te & (az > 172) & (np.abs(alto + .30) < .12)]; Bn = nuca.mean(0); Bn[0] = T.C[0]; lx = np.percentile(np.abs(v[T.te & (alto > .25) & (alto < .5)][:, 0] - T.C[0]), 99); velo = next((b for t, b in T.veste if t == 'mantello'), None); tetto = [T.C[0], T.C[1], e[2] + su * .2]
     tri = np.array([(q[0], q[i], q[i + 1]) for q in T.f for i in range(1, len(q) - 1)]); tri = tri[T.te[tri].all(1) & (alto[tri].max(1) > -.6)]; ar = np.linalg.norm(np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]]), axis=1)
     k = rg.choice(len(tri), 60000, p=ar / ar.sum()); a, b = rg.random((2, len(k))); m = a + b > 1; a[m], b[m] = 1 - a[m], 1 - b[m]; Q = v[tri[k, 0]] * (1 - a - b)[:, None] + v[tri[k, 1]] * a[:, None] + v[tri[k, 2]] * b[:, None]
-    qa = np.abs(np.degrees(np.arctan2(Q[:, 0] - T.C[0], -(Q[:, 1] - T.C[1])))); qh = (Q[:, 2] - e[2]) / su; sopra = qh - np.interp(qa, *LINEA) + rg.normal(0, .012, len(Q)); rag = np.hypot(Q[:, 0] - T.C[0], Q[:, 1] - T.C[1]); ok = (sopra > 0) & ~((np.abs(Q[:, 0] - T.C[0]) > ox + .004) & (qh < .30)) & (rag > .02 + .0 * qh) | (qh > .8); Q, qa, sopra = Q[ok], qa[ok], sopra[ok]
+    qa = np.abs(np.degrees(np.arctan2(Q[:, 0] - T.C[0], -(Q[:, 1] - T.C[1])))); qh = (Q[:, 2] - e[2]) / su; sopra = qh - np.interp(qa, *LINEA) + rg.normal(0, .028, len(Q)); rag = np.hypot(Q[:, 0] - T.C[0], Q[:, 1] - T.C[1]); ok = (sopra > 0) & ~((np.abs(Q[:, 0] - T.C[0]) > ox + .004) & (qh < .30)) & (rag > .02 + .0 * qh) | (qh > .8); Q, qa, sopra = Q[ok], qa[ok], sopra[ok]
     def semi(n, peso): # punti sparsi a distanza regolare, più fitti dove conta
         ordine = np.argsort(rg.random(len(Q)) ** (1 / np.maximum(peso, 1e-6)))[::-1]; lim = .80 * np.sqrt(ar.sum() / 2 * ok.mean() / n); out = []
         for i in ordine:
@@ -83,7 +83,7 @@ def raccolti(T, P, rg, treccia):
     def carta(p, h, larg, tile, tono, corta=1.):
         G, N = via(p, h); m = max(4, int(len(G) * corta)); G, N = G[:m], N[:m]; s_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(G, axis=0), axis=1))]; r = 9; t = np.linspace(0, s_[-1], r); I = lambda Q: np.stack([np.interp(t, s_, Q[:, k]) for k in range(3)], 1); G, N = I(G), un(I(N)); tt = t / s_[-1]; fase = rg.random() * 6.28
         alz = h * (1 - np.exp(-t / .016)) + .0006; lu = un(np.gradient(G, axis=0)); la = un(np.cross(N, lu)); G = G + N * alz[:, None] + la * (np.sin(t / .030 + fase) * .0012 * np.minimum(1, t / .03))[:, None]; l = larg * (.55 + .45 * np.minimum(1, t / .025)) * (1 - .45 * ss(.75, 1, tt)); K = G[:, None] + la[:, None] * np.linspace(-.5, .5, 3)[None, :, None] * l[:, None, None]; K[:, 1] += N * .0009; stringi(K)
-        gira = rg.random() < .5; P.striscia(K, tile, (.98, .02) if gira else (.02, .98), (.0, min(.62, s_[-1] / .26)) if corta == 1. else (.0, .99), tono, .62 + .38 * np.minimum(1, t / .03) * (.55 + .45 * min(1, h / .005)), .35); P.tipo.append(0)
+        gira = rg.random() < .5; P.striscia(K, tile, (.98, .02) if gira else (.02, .98), (w0 := .05 - .035 * rg.random() * (1 - ss(.02, .10, (p[2] - e[2]) / su - np.interp(abs(np.degrees(np.arctan2(p[0] - T.C[0], -(p[1] - T.C[1])))), *LINEA))), w0 + min(.56, s_[-1] / .26)) if corta == 1. else (.0, .99), tono, .62 + .38 * np.minimum(1, t / .03) * (.55 + .45 * min(1, h / .005)), .35); P.tipo.append(0)
     def stringi(K): # niente capelli fuori dal velo né dentro la pelle
         o = V(tetto)
         for q in K.reshape(-1, 3):
@@ -95,7 +95,17 @@ def raccolti(T, P, rg, treccia):
     dav = np.exp(-(sopra / .10) ** 2) * (qa < 84)
     for h, n, l, peso in ((.0014, 420, .013, 1 + 0 * sopra), (.0036, 330, .012, 1 + dav * 1.2), (.0058, 210, .010, .5 + (qa < 110) * 1.)):
         for p in semi(n, peso): carta(p, h * rg.uniform(.8, 1.2), l * rg.uniform(.8, 1.25), 'fine', rg.uniform(.84, 1.16))
-    for lato in (-1, 1): # la riga: radici fitte sui due lati, così resta un filo di pelle
+    # sotto la riga: strisce pettinate all'indietro dalla fronte alla nuca, così fra i due lati si vedono capelli e mai pelle
+    for h, l, passo in ((.0008, .017, .0045), (.0017, .015, .0050), (.0025, .012, .0060)):
+        for x0 in np.arange(-.036, .0361, passo):
+            G, N = [], []; x0 = x0 + rg.normal(0, .0008); alt = .600 - .035 * np.exp(-(x0 / .012) ** 2) + abs(rg.normal(0, .030))
+            for f in np.radians(np.arange(20, 186, 2.)):
+                d = np.array([0, -np.cos(f), np.sin(f)]); hh = T.bv.ray_cast(V(T.C + [x0 * (1 - .5 * ss(2.2, 3.2, f)), 0, 0] + d * .25), V(-d), .30)
+                if not hh[0] or (not G and (hh[0][2] - e[2]) / su < alt): continue
+                G.append(np.array(hh[0])); N.append(np.array(hh[1]))
+            G, N = np.array(G), np.array(N); s_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(G, axis=0), axis=1))]; t = np.linspace(0, s_[-1], 14); I = lambda Z: np.stack([np.interp(t, s_, Z[:, k]) for k in range(3)], 1); G, N = I(G), un(I(N)); la = un(np.cross(N, np.gradient(G, axis=0)))
+            K = G[:, None] + N[:, None] * (.0006 + h * np.minimum(1, t / .012))[:, None, None] + la[:, None] * np.linspace(-.5, .5, 3)[None, :, None] * l * (.7 + .3 * np.minimum(1, t / .02))[:, None, None]; stringi(K); P.striscia(K, 'fine', (.02, .98), (.045, .60), rg.uniform(.80, 1.06), .60 + .30 * np.minimum(1, t / .03), .35); P.tipo.append(0)
+    for lato in (-1, 1): # la riga: radici fitte sui due lati
         for an in np.linspace(0, 1, 64):
             for h, l in ((.0012, .012), (.0034, .011)):
                 f = np.radians(np.interp(an, [0, 1], [2, 118]) + rg.normal(0, .8)); d = np.array([lato * rg.uniform(.004, .030), -np.cos(f), np.sin(f)]); hh = T.bv.ray_cast(V(T.C + d * .25), V(-d), .30)
@@ -103,7 +113,7 @@ def raccolti(T, P, rg, treccia):
                 q = np.array(hh[0]); a_ = abs(np.degrees(np.arctan2(q[0] - T.C[0], -(q[1] - T.C[1]))))
                 if (q[2] - e[2]) / su < .575 + rg.normal(0, .012) and q[1] < T.C[1]: continue
                 carta(q, h, l * rg.uniform(.8, 1.2), 'fine', rg.uniform(.84, 1.14))
-    for p in semi(170, dav + 1e-4): carta(p, rg.uniform(.001, .003), .006, 'fine', rg.uniform(.9, 1.1), rg.uniform(.16, .30)) # peluria corta all'attaccatura
+    for p in semi(300, dav + 1e-4): carta(p, rg.uniform(.001, .003), .0055, 'fine', rg.uniform(.9, 1.1), rg.uniform(.16, .30)) # peluria corta all'attaccatura
     if not treccia: # crocchia piatta sulla nuca
         n = T.dist(Bn)[1]; c = Bn + n * .010; x = np.array([1., 0, 0]); y = un(np.cross(n, x))
         for k in range(70):
