@@ -15,6 +15,7 @@ import { creaRimbalzo } from './rimbalzo.js';
 import { conMasse } from './orizzonti.js';
 import { LEGGERO, riuscito, senza, sorveglia, stretto } from './mezzo.js';
 import { avanza, disegnata, finita, guasta } from './attesa.js';
+import { avviaApp, completaApp } from './app.js';
 import { cieloConNubi, creaNubi } from './nubi.js';
 import { arriva, creaAria } from './aria.js';
 import { creaSuolo } from './suolo.js';
@@ -53,7 +54,7 @@ import { vicine } from './strade.js';
 const $ = s => document.querySelector(s); document.body.classList.toggle('con-pianta', !stretto.matches); // prima di misurare la scena
 // Attesa: le mura si tracciano man mano che la città si carica; ogni passo lascia al browser il tempo di disegnarlo
 addEventListener('error', e => { if (!window.app) guasta('La città non si è caricata. Ricarica la pagina; se succede ancora, aggiorna il browser o la scheda grafica.'); }); addEventListener('unhandledrejection', () => dispatchEvent(new Event('error')));
-const parametri = new URLSearchParams(location.search), leggero = LEGGERO;
+avviaApp(); const parametri = new URLSearchParams(location.search), leggero = LEGGERO;
 // ?senza=colore,fiamme,riflessi spegne i singoli effetti, per confrontarli
 const area = $('#scena'), LW = () => area.clientWidth, LH = () => area.clientHeight;
 const scena = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, LW() / LH(), .3, 9000);
@@ -317,7 +318,7 @@ addEventListener('resize', () => { camera.aspect = LW() / LH(); camera.updatePro
 camera.position.set(150, 60, 110); orbita.target.set(14, 5, 3); VISTE.tempio();
 if (parametri.has('luogo')) { const l = LUOGHI.find(l => l.id === parametri.get('luogo')); if (l) apri(l); }
 if (parametri.has('fresca')) { const u = new URL(location.href); u.searchParams.delete('fresca'); history.replaceState(null, '', u); } // vedi index.html
-fotogramma(); await disegnata(renderer.getContext()); setTimeout(riuscito, 6000); apriFlusso(); finita();
+fotogramma(); await disegnata(renderer.getContext()); setTimeout(riuscito, 6000); apriFlusso(); finita(); setTimeout(completaApp, 8000);
 window.app = { ritmo, partenza, scegliPartenza, acque, schiere, rifai, flusso: statoFlusso, arredi, persone, minuti, resa, sonde, suolo, camminata, rimbalzo, nubi, cielo, muri: () => muri, esciPiedi, THREE, composer, sole, scena, camera, orbita, renderer, VISTE, apri, racconta, RACCONTI, LUOGHI, impostaOra, spaccato, entraPiedi, tempio, citta, fotogramma, fineVolo() { if (volo) volo.t = .999; }, pronta() { esposizione = dentroReggia(camera.position) ? Math.min(espGiorno, 1.7) * 1.75 : Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17 ? Math.min(espGiorno, .95) * 1.05 : espGiorno; if (colore) colore.pronto = false; sala = +(Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17); }, colore, fiammelle };
 // A immagine finita si muove solo il fumo: 30 disegni al secondo bastano e la scheda riposa. Ogni gesto risveglia subito.
 let sveglia = 0, disegnato = 0; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove', 'resize']) addEventListener(e, () => (sveglia = performance.now()), { passive: true, capture: true });

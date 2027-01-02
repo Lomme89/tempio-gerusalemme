@@ -1,0 +1,11 @@
+{
+  "id": "./", "start_url": "./", "scope": "./", "lang": "it", "display": "standalone",
+  "name": "Gerusalemme al tempo di Salomone", "short_name": "Gerusalemme",
+  "description": "Ricostruzione 3D da esplorare, con i riferimenti biblici",
+  "theme_color": "#2b1c15", "background_color": "#2b1c15",
+  "icons": [
+    { "src": "./icone/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icone/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icone/piena.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

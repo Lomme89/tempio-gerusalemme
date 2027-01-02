@@ -8,6 +8,8 @@ Ricostruzione 3D da esplorare nel browser: https://lomme89.github.io/tempio-geru
 
 Telefoni e tablet partono da soli in versione leggera (meno ombre ed effetti, `src/mezzo.js`); `?leggero` la forza ovunque, `?pieno` dà quella da computer. Se un avvio non riesce, il successivo è più leggero; `?luogo=mare` apre un luogo (gli id sono in `src/luoghi.js`).
 
+Installato come app (menu del browser o «Mostra»), tiene tutti i file sul dispositivo, circa 145 MB, e si apre anche senza connessione.
+
 - `src/tempio.js`: tempio e arredi, in cubiti
 - `src/citta.js`: mura, palazzi, terrazze
 - `src/acque.js`: polla di Ghihon, canale, piscina, pozzo di En-Roghel e materiale dell'acqua (anche del Mare di metallo fuso); si disegna dopo l'accumulo (`conAcqua` in `src/resa.js`)

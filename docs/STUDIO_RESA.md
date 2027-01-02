@@ -235,3 +235,10 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - **Figure fra 10 e 42 m** (7 sui telefoni): `comprimi-modelli.mjs` le ricava da stoffa vicina, viso con la sua trama e ciocche scelte da `.pelo`. Prima una tunica aveva un centinaio di triangoli. Le strisce di `.espr` e `.pelo` vanno quindi rigenerate prima dei modelli. Oltre 42 m restano le vedute di prima: lì un centimetro è meno di mezzo punto.
 - **Stoffa**: `tools/blender/stira.py` distende sui GLB di `asset/modelli/persone` i triangoli ripiegati dalla vita alle spalle e chiude i buchini; poi `comprimi-modelli.mjs persone` e `togli_pelo.py`.
 - **Costo** (disegno via software, 11 persone vicine, versione leggera, stesso punto): persone 1,31 milioni di triangoli nella versione del 1 gennaio, circa 0,8 adesso; circa 290 ms contro 250 a fotogramma. Da rimisurare su una scheda vera.
+
+## Copia sul dispositivo (sito installato come app)
+- Solo in app (`src/app.js`): nel browser non si registra niente e non si occupa spazio. Il pulsante in «Mostra» invita a installare, poi dice quanto è stato salvato.
+- `src/sw.js` riconosce ogni file dall'impronta del contenuto, scritta da `vite.config.js` durante `npm run build`. Dopo una pubblicazione si riscaricano solo i file cambiati; quelli interrotti o di un'altra versione non vengono conservati.
+- Subito si salvano pagina e programma; il resto a scena aperta, due file alla volta. Su rete cellulare (se il browser lo dice) o con il risparmio dati si aspetta un tocco.
+- La versione nuova si prepara alla prima apertura dopo la pubblicazione e parte alla seguente, o toccando «Versione nuova pronta».
+- Provato con un server che imita GitHub Pages: prima apertura, copia interrotta e ripresa, server spento, aggiornamento. Mai provato su un telefono vero.

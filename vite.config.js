@@ -1,2 +1,10 @@
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
-export default defineConfig({ base: './', build: { target: 'esnext', chunkSizeWarningLimit: 1500 }, server: { host: '127.0.0.1', port: 5190 } });
+const tutti = d => readdirSync(d, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => statSync(`${d}/${f}`).isFile()).sort();
+const MB = Math.round(tutti('public').reduce((a, f) => a + statSync(`public/${f}`).size, 2e6) / 1e6);
+/** dist/sw.js: la copia sul dispositivo (src/sw.js) con l'elenco dei file, la loro impronta e il peso. */
+const copia = () => { let d; return { name: 'copia', apply: 'build', configResolved: c => { d = c.build.outDir; }, closeBundle() {
+  const e = Object.fromEntries(tutti(d).filter(f => f !== 'sw.js').map(f => { const b = readFileSync(`${d}/${f}`); return [f, [createHash('sha256').update(b).digest('hex').slice(0, 16), b.length]]; })), s = readFileSync('src/sw.js', 'utf8'), n = s.replace('const FILE = {}', () => `const FILE = ${JSON.stringify(e)}`);
+  if (n === s) throw new Error('sw.js: manca il posto dell’elenco'); writeFileSync(`${d}/sw.js`, n); } }; };
+export default defineConfig({ base: './', define: { __MB__: MB }, plugins: [copia()], build: { target: 'esnext', chunkSizeWarningLimit: 1500 }, server: { host: '127.0.0.1', port: 5190 } });
