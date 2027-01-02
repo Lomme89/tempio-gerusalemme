@@ -12,6 +12,7 @@ const svg = (tag, attr = {}, ...figli) => { const e = document.createElementNS(N
 const P = l => 'M' + l.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L'), R = (a, b, c, d) => `M${a.toFixed(1)} ${c.toFixed(1)}H${b.toFixed(1)}V${d.toFixed(1)}H${a.toFixed(1)}Z`;
 const link = (testo, href) => crea('a', { href, target: '_blank', rel: 'noopener', textContent: testo });
 /** Segno della certezza: pieno = misure bibliche, anello = dalla cartina, tratteggiato = ipotesi. */
+const icona = n => svg('svg', { class: 'i', 'aria-hidden': 'true' }, svg('use', { href: '#i-' + n }));
 const segno = base => svg('svg', { class: 'segno ' + base, viewBox: '-6 -6 12 12', 'aria-hidden': 'true' }, svg('circle', { r: 4 }));
 
 /** Disegno della città in metri, riusato dalla pianta del pannello e da quella della camminata. */
@@ -83,10 +84,10 @@ export function creaUI({ LUOGHI, RACCONTI, vie, case_, vicine, su }) {
   const occhi = new ResizeObserver(assesta); for (const e of ['#barra', '#partenza', '#scheda', '#indice']) occhi.observe($(e));
 
   function scheda() {
-    const s = $('#scheda'), casa = stretto.matches ? document.body : $('#pianta'); if (s.parentNode !== casa) casa.append(s); document.body.classList.toggle('con-scheda', !!scelto); s.hidden = !scelto; if (!scelto) return; const l = scelto, f = [racconto ? crea('p', { className: 'tappa', textContent: `${racconto.r.nome}, tappa ${racconto.i + 1} di ${racconto.r.tappe.length}` }) : null, crea('button', { type: 'button', className: 'chiudi', textContent: 'Chiudi', onclick: su.chiudi }), crea('h2', { textContent: l.nome }), crea('p', { className: 'base' }, segno(l.base), BASI[l.base]), crea('p', { className: 'testo', textContent: l.testo }),
-      l.rif.length ? crea('ul', { className: 'rif' }, ...l.rif.map(r => crea('li', {}, link(r, linkBibbia(r))))) : null, crea('p', { className: 'voce' }, link('Leggi la voce su WOL', linkVoce(l.voce)))];
-    if (racconto) { const { r, i } = racconto, vai = (j, c) => crea('button', { type: 'button', className: c, onclick: () => su.racconta(r, j) }, c === 'avanti' ? 'Avanti: ' + perId[r.tappe[j]].nome : 'Indietro'); f.push(crea('div', { className: 'azioni' }, crea('div', { className: 'filo', ariaHidden: 'true' }, ...r.tappe.map((_, j) => crea('i', { className: j <= i ? 'fatta' : '' }))), crea('div', { className: 'tappe' }, i ? vai(i - 1, 'prima') : null, i < r.tappe.length - 1 ? vai(i + 1, 'avanti') : crea('button', { type: 'button', className: 'avanti', textContent: 'Fine del racconto', onclick: su.chiudi })))); }
-    else if (!l.dentro) f.push(crea('div', { className: 'azioni' }, crea('button', { type: 'button', className: 'cammina', textContent: 'Cammina qui', onclick: su.piedi })));
+    const s = $('#scheda'), casa = stretto.matches ? document.body : $('#pianta'); if (s.parentNode !== casa) casa.append(s); document.body.classList.toggle('con-scheda', !!scelto); s.hidden = !scelto; if (!scelto) return; const l = scelto, f = [racconto ? crea('p', { className: 'tappa', textContent: `${racconto.r.nome}, tappa ${racconto.i + 1} di ${racconto.r.tappe.length}` }) : null, crea('button', { type: 'button', className: 'chiudi', onclick: su.chiudi }, icona('chiudi'), 'Chiudi'), crea('h2', { textContent: l.nome }), crea('p', { className: 'base' }, segno(l.base), BASI[l.base]), crea('p', { className: 'testo', textContent: l.testo }),
+      l.rif.length ? crea('ul', { className: 'rif' }, ...l.rif.map(r => crea('li', {}, link(r, linkBibbia(r))))) : null, crea('p', { className: 'voce' }, icona('voce'), link('Leggi la voce su WOL', linkVoce(l.voce)))];
+    if (racconto) { const { r, i } = racconto, vai = (j, c) => crea('button', { type: 'button', className: c, onclick: () => su.racconta(r, j) }, ...(c === 'avanti' ? [crea('span', { textContent: 'Avanti: ' + perId[r.tappe[j]].nome }), icona('avanti')] : [icona('indietro'), 'Indietro'])); f.push(crea('div', { className: 'azioni' }, crea('div', { className: 'filo', ariaHidden: 'true' }, ...r.tappe.map((_, j) => crea('i', { className: j <= i ? 'fatta' : '' }))), crea('div', { className: 'tappe' }, i ? vai(i - 1, 'prima') : null, i < r.tappe.length - 1 ? vai(i + 1, 'avanti') : crea('button', { type: 'button', className: 'avanti', textContent: 'Fine del racconto', onclick: su.chiudi })))); }
+    else if (!l.dentro) f.push(crea('div', { className: 'azioni' }, crea('button', { type: 'button', className: 'cammina', onclick: su.piedi }, icona('piedi'), crea('span', { textContent: 'Cammina qui' }))));
     s.replaceChildren(...f.filter(Boolean)); s.scrollTop = 0;
   }
 

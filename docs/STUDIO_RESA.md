@@ -199,3 +199,6 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - **Chromium**: un foglio del tutto opaco largo quanto la scena faceva ritagliare male il canvas (grigio in alto, visto con il disegno via software). `opacity: .999` lo evita.
 - La condizione "schermo stretto" è in `mezzo.js` e, uguale, in `stile.css`.
 - **Colori**: fondo di cedro scuro, scritte color lino, oro per le azioni, cremisi per ciò che è scelto (materiali di 1Re 6:15-22 e 2Cr 3:14; le tinte esatte sono una scelta nostra). Contrasto delle scritte sempre oltre 6 a 1.
+- **Forme**: angoli di 10 px sui comandi, 20 px su fogli e scena, pillole per ora e versetti. La preferenza per le forme curve è documentata su oggetti e linee (Bar e Neta 2006; Palumbo 2017) [ricerca, solo riassunto], non sulle interfacce: qui è soprattutto gusto.
+- **Icone**: sempre con la scritta accanto, perché poche sono davvero universali (Nielsen Norman Group, nngroup.com/articles/icon-usability) [ricerca, solo riassunto]. Lucide, licenza ISC in `docs/licenze/lucide.txt`; Tempio, città, casa con scala esterna e Monte degli Ulivi sono disegnate qui, con i tetti piani.
+- **Altre finiture**: elenco e testi sfumano dove continuano, i fogli salgono dalla barra, i tasti cedono un po' sotto il dito. Con "riduci movimento" niente animazioni.

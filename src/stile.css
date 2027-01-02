@@ -6,11 +6,11 @@
 /* Le stoffe della cortina: lino, indaco, cremisi. Il cremisi dice soltanto "qui" e "ora". */
 :root {
   --cedro: #2b1c15; --cedro-chiaro: #3b291f; --filo: #5d4535; --lino: #f5e8d0; --lino-tenue: #cdb191; --oro: #e3b45e; --oro-vivo: #f2c876; --cremisi: #b8213b; --cremisi-chiaro: #ff9c8c; /* cedro, lino, oro e cremisi del Tempio (1Re 6:15-22; 2Cr 3:14) */
-  --pannello: 392px; --giorno: 34px; --tasti: 54px; --base: calc(var(--giorno) + var(--tasti)); --sotto: var(--base); --fianco: 0px;
+  --pannello: 392px; --tondo: 10px; --foglio: 20px; --giorno: 48px; --tasti: 56px; --base: calc(var(--giorno) + var(--tasti)); --sotto: var(--base); --fianco: 0px;
   font: 400 16px/1.4 'Alegreya Sans', sans-serif; color: var(--lino); color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--cedro-chiaro); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--cedro); }
 [hidden] { display: none !important; }
 button, input { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
@@ -20,32 +20,38 @@ a { color: inherit; white-space: nowrap; text-decoration-color: var(--filo); tex
 :focus-visible { outline: 3px solid var(--lino); outline-offset: 2px; box-shadow: 0 0 0 2px var(--cedro); }
 .riserva { position: absolute; width: 0; height: 0; }
 /* Un solo telaio: la scena finisce dove cominciano i comandi, niente le galleggia sopra. ui.js misura quanto occupano (--sotto, --fianco) */
-#scena { position: fixed; inset: 0 0 var(--sotto) var(--fianco); overflow: hidden; background: var(--cedro-chiaro); } body.con-pianta:not(.piedi) #scena { left: var(--pannello); }
+#scena { position: fixed; inset: 0 0 var(--sotto) var(--fianco); overflow: hidden; background: var(--cedro-chiaro); border-radius: 0 0 var(--foglio) var(--foglio); } body.con-pianta:not(.piedi) #scena { left: var(--pannello); border-radius: var(--foglio) 0 0 var(--foglio); } body.piedi #scena { border-radius: 0; }
 /* Un foglio del tutto opaco largo quanto la scena fa sbagliare a Chromium il ritaglio del canvas (resta grigio sopra): un velo impercettibile lo evita */
-#viste, #opzioni, #passi, #aiuto:not(.via), #pausa, #scheda { opacity: .999; }
+#viste, #opzioni, #partenza, #passi, #aiuto:not(.via), #pausa, #scheda { opacity: .999; }
 .strato { position: absolute !important; inset: 0; } #scena canvas { display: block; touch-action: none; }
+
+/* Icone e tocco */
+.i { flex: none; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+button { -webkit-tap-highlight-color: transparent; transition: background .16s, color .16s, transform .12s; } button:active { transform: scale(.97); }
+#tasti button, #partenza button, #tocco button, #pausa button, .cammina, .avanti, .prima, .chiudi, #chiudi-indice { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 
 /* Pianta e legenda */
 #indice { position: fixed; inset: 0 auto 0 0; width: var(--pannello); background: var(--cedro); display: none; flex-direction: column; z-index: 5; } body.con-pianta #indice { display: flex; }
 #indice header { display: flex; justify-content: space-between; align-items: start; gap: 16px; padding: 20px 20px 14px; }
 h1 { font-size: 27px; line-height: 1.04; letter-spacing: -.012em; }
-#chiudi-indice { padding: 6px 0; color: var(--lino-tenue); } #chiudi-indice:hover { color: var(--lino); }
-#cerca { margin: 0 20px; padding: 9px 12px; border: 0; border-radius: 4px; background: var(--cedro-chiaro); } #cerca::placeholder { color: var(--lino-tenue); opacity: 1; }
+#chiudi-indice { gap: 2px; margin: -5px -10px 0 0; padding: 9px 10px; border-radius: var(--tondo); color: var(--lino-tenue); } #chiudi-indice:hover { color: var(--lino); }
+.ricerca { position: relative; margin: 0 20px; } .ricerca .i { position: absolute; left: 13px; top: 50%; margin-top: -10px; width: 20px; height: 20px; color: var(--lino-tenue); pointer-events: none; }
+#cerca { width: 100%; padding: 11px 14px 11px 42px; border: 0; border-radius: var(--tondo); background: var(--cedro-chiaro); } #cerca::placeholder { color: var(--lino-tenue); opacity: 1; }
 #gruppi { display: flex; gap: 20px; margin: 10px 20px 0; border-bottom: 1px solid var(--filo); }
 #gruppi button { padding: 8px 0 7px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--lino-tenue); font-weight: 500; } #gruppi button:hover { color: var(--lino); }
 #gruppi [aria-selected=true] { color: var(--lino); font-weight: 700; border-color: var(--oro); }
 #pianta { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #quadro { flex: none; width: 100%; height: clamp(210px, 38vh, 420px); overflow: hidden; background: var(--cedro-chiaro); border-bottom: 1px solid var(--filo); }
 #quadro > * { pointer-events: none; } #quadro .punti { pointer-events: auto; }
-#elenco { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px 12px; scrollbar-width: thin; scrollbar-color: var(--filo) transparent; }
+#elenco { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px 28px; mask-image: linear-gradient(#000 calc(100% - 28px), transparent); scrollbar-width: thin; scrollbar-color: var(--filo) transparent; }
 .colonne { columns: 2; column-gap: 6px; }
-.riga { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; border-radius: 4px; text-align: left; line-height: 1.15; break-inside: avoid; }
+.riga { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; border-radius: 99px 8px 8px 99px; text-align: left; line-height: 1.15; break-inside: avoid; }
 .riga:is(:hover, .sopra) { background: var(--cedro-chiaro); } .riga .nome { text-wrap: balance; }
 .num { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--lino); font: 700 12px/1 'Alegreya Sans', sans-serif; font-variant-numeric: lining-nums; } .num.misure { background: var(--lino); color: var(--cedro); } .num.ipotesi { border-style: dashed; }
 .riga.scelta { background: var(--cremisi); color: #fff; font-weight: 700; } .riga.scelta .num { background: #fff; border-color: #fff; color: var(--cremisi); }
 .segno { width: 13px; height: 13px; flex: none; --segno: var(--lino); } .segno circle { stroke: var(--segno); stroke-width: 2; fill: none; } .segno.misure circle { fill: var(--segno); } .segno.ipotesi circle { stroke-dasharray: 2.6 2.4; }
 #legenda { display: flex; justify-content: space-between; padding: 10px 20px 12px; border-top: 1px solid var(--filo); color: var(--lino-tenue); font-size: 15px; } #legenda li { display: flex; align-items: center; gap: 6px; }
-.storia { display: block; width: 100%; padding: 10px 6px; text-align: left; border-radius: 3px; } .storia:hover { background: var(--cedro-chiaro); } .storia .nome { display: block; font: 700 19px/1.12 Alegreya, serif; } .storia .passo { color: var(--lino-tenue); }
+.storia { display: block; width: 100%; padding: 10px 6px; text-align: left; border-radius: var(--tondo); } .storia:hover { background: var(--cedro-chiaro); } .storia .nome { display: block; font: 700 19px/1.12 Alegreya, serif; } .storia .passo { color: var(--lino-tenue); }
 .indietro { padding: 6px; color: var(--lino-tenue); text-decoration: underline; text-underline-offset: 3px; } #elenco h2 { font-size: 21px; line-height: 1.1; padding: 6px 6px 4px; } .trama { padding: 0 6px 10px; } .vuoto { padding: 8px 6px; }
 
 /* Segni della pianta */
@@ -65,56 +71,56 @@ h1 { font-size: 27px; line-height: 1.04; letter-spacing: -.012em; }
 /* Scheda del luogo: nella colonna della pianta, al posto dell'elenco; sugli schermi stretti sale dalla barra */
 #scheda { position: relative; flex: 1; min-height: 0; overflow-y: auto; background: var(--cedro); padding: 18px 20px 0; scrollbar-width: thin; scrollbar-color: var(--filo) transparent; }
 body.con-scheda :is(#elenco, #legenda) { display: none; } body.con-scheda #quadro { height: clamp(150px, 30vh, 340px); }
-#scheda h2 { font-size: 31px; line-height: 1.02; letter-spacing: -.014em; padding-right: 66px; } #scheda .chiudi { position: absolute; top: 12px; right: 8px; color: var(--lino-tenue); padding: 10px 12px; } #scheda .chiudi:hover { color: var(--lino); }
+#scheda h2 { font-size: 31px; line-height: 1.02; letter-spacing: -.014em; padding-right: 96px; } #scheda .chiudi { position: absolute; top: 12px; right: 12px; color: var(--lino-tenue); gap: 5px; padding: 8px 14px 8px 10px; border-radius: 99px; background: var(--cedro-chiaro); } #scheda .chiudi .i { width: 18px; height: 18px; } #scheda .chiudi:hover { color: var(--lino); }
 .base { display: flex; align-items: center; gap: 7px; margin-top: 8px; color: var(--lino-tenue); } .testo { font: 400 18px/1.42 Alegreya, serif; margin-top: 12px; }
-.tappa { color: var(--cremisi-chiaro); font-weight: 700; margin-bottom: 6px; padding-right: 66px; } .filo { display: flex; gap: 3px; } .filo i { flex: 1; height: 4px; background: var(--filo); } .filo i.fatta { background: var(--oro); }
-.rif { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; } .rif a { display: block; padding: 3px 9px; background: var(--cedro-chiaro); border-radius: 3px; text-decoration: none; font-weight: 500; font-variant-numeric: lining-nums; } .rif a:hover { background: var(--filo); } .voce { margin-top: 12px; }
-.cammina, .avanti, #riprendi { background: var(--oro); color: var(--cedro); font-weight: 700; border-radius: 4px; padding: 12px 16px; } :is(.cammina, .avanti, #riprendi, #piedi, #parti):hover { background: var(--oro-vivo); } /* L'azione resta sempre in vista, anche se il testo scorre */
-.azioni { position: sticky; bottom: 0; margin: 4px -20px 0; padding: 12px 20px 18px; background: var(--cedro); } .cammina { width: 100%; }
+.tappa { color: var(--cremisi-chiaro); font-weight: 700; margin-bottom: 6px; padding-right: 96px; } .filo { display: flex; gap: 3px; } .filo i { flex: 1; height: 5px; border-radius: 3px; background: var(--filo); } .filo i.fatta { background: var(--oro); }
+.rif { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; } .rif a { display: block; padding: 5px 12px; background: var(--cedro-chiaro); border-radius: 99px; text-decoration: none; font-weight: 500; font-variant-numeric: lining-nums; } .rif a:hover { background: var(--filo); } .voce { display: flex; align-items: center; gap: 8px; margin-top: 14px; } .voce .i { color: var(--lino-tenue); }
+.cammina, .avanti, #riprendi { background: var(--oro); color: var(--cedro); font-weight: 700; border-radius: var(--tondo); padding: 13px 16px; } :is(.cammina, .avanti, #riprendi, #piedi, #parti):hover { background: var(--oro-vivo); } /* L'azione resta sempre in vista, anche se il testo scorre */
+.azioni { position: sticky; bottom: 0; margin: 0 -20px; padding: 26px 20px 18px; background: linear-gradient(transparent, var(--cedro) 22px); } .cammina { width: 100%; }
 .tappe { display: flex; gap: 16px; margin-top: 12px; } .avanti { flex: 1; line-height: 1.2; } .prima { color: var(--lino-tenue); } .prima:hover { color: var(--lino); }
 
-/* Base: la giornata è la cucitura fra la scena e i comandi, larga quanto la scena */
-#barra { --p: .137; --presa: 66px; position: fixed; left: 0; right: 0; bottom: 0; height: var(--base); display: flex; flex-direction: column; background: var(--cedro); z-index: 4; } body.con-pianta #barra { left: var(--pannello); }
-#giorno { position: relative; flex: none; height: var(--giorno); background: linear-gradient(90deg, #27305c, #e79a7c 6%, #f3d6a4 11%, #a9c8ea 20%, #7fabe0 37%, #a9c8ea 54%, #f0c283 62%, #d97b6c 67%, #6f5f94 71%, #27305c 78%, #1b2247); }
+/* Base: la giornata, dall'alba alla notte, e sotto i comandi */
+#barra { --p: .137; --presa: 66px; --binario: 32px; position: fixed; left: 0; right: 0; bottom: 0; height: var(--base); display: flex; flex-direction: column; background: var(--cedro); z-index: 4; } body.con-pianta #barra { left: var(--pannello); }
+#giorno { position: relative; flex: none; height: var(--binario); margin: calc((var(--giorno) - var(--binario)) * .62) 14px calc((var(--giorno) - var(--binario)) * .38); border-radius: 99px; background: linear-gradient(90deg, #27305c, #e79a7c 6%, #f3d6a4 11%, #a9c8ea 20%, #7fabe0 37%, #a9c8ea 54%, #f0c283 62%, #d97b6c 67%, #6f5f94 71%, #27305c 78%, #1b2247); }
 .ore i { position: absolute; top: 0; bottom: 0; left: calc((var(--h) - 5) / 18.95 * (100% - var(--presa)) + var(--presa) / 2); transform: translateX(-50%); display: grid; place-items: center; font: 500 15px/1 'Alegreya Sans', sans-serif; font-variant-numeric: lining-nums; color: var(--cedro); } .ore i:last-child { color: var(--lino); }
-#ora { appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; cursor: pointer; touch-action: pan-y; outline: none; box-shadow: none; }
-#ora::-webkit-slider-runnable-track { height: var(--giorno); background: none; } #ora::-moz-range-track { height: var(--giorno); background: none; }
-#ora::-webkit-slider-thumb { appearance: none; width: var(--presa); height: var(--giorno); background: none; cursor: grab; } #ora::-moz-range-thumb { width: var(--presa); height: var(--giorno); background: none; border: 0; border-radius: 0; cursor: grab; }
-#ora-testo { position: absolute; top: 0; bottom: 0; left: calc(var(--p) * (100% - var(--presa))); width: var(--presa); display: grid; place-items: center; background: var(--cremisi); color: #fff; font: 700 21px/1 Alegreya, serif; font-variant-numeric: lining-nums tabular-nums; pointer-events: none; }
+#ora { appearance: none; position: absolute; inset: -6px 0; width: 100%; height: calc(100% + 12px); margin: 0; background: none; cursor: pointer; touch-action: pan-y; outline: none; box-shadow: none; }
+#ora::-webkit-slider-runnable-track { height: calc(var(--binario) + 12px); background: none; } #ora::-moz-range-track { height: calc(var(--binario) + 12px); background: none; }
+#ora::-webkit-slider-thumb { appearance: none; width: var(--presa); height: calc(var(--binario) + 12px); background: none; cursor: grab; } #ora::-moz-range-thumb { width: var(--presa); height: calc(var(--binario) + 12px); background: none; border: 0; border-radius: 0; cursor: grab; }
+#ora-testo { position: absolute; top: -2px; bottom: -2px; border-radius: 99px; box-shadow: 0 0 0 3px var(--cedro); left: calc(var(--p) * (100% - var(--presa))); width: var(--presa); display: grid; place-items: center; background: var(--cremisi); color: #fff; font: 700 21px/1 Alegreya, serif; font-variant-numeric: lining-nums tabular-nums; pointer-events: none; }
 #ora:focus-visible + #ora-testo { outline: 3px solid var(--lino); outline-offset: 2px; }
-#tasti { flex: 1; min-height: 0; display: flex; align-items: stretch; } #barra button { white-space: nowrap; } #tasti > button, #viste button { padding: 0 16px; font-size: 17px; font-weight: 500; } #tasti button:hover { background: var(--cedro-chiaro); }
-#viste { display: flex; margin-right: auto; } #apri-viste { display: none; } #tasti [aria-expanded=true] { background: var(--cedro-chiaro); box-shadow: inset 0 -3px var(--oro); font-weight: 700; } body.con-pianta #apri-indice { display: none; }
-#tasti #piedi { background: var(--oro); color: var(--cedro); font-weight: 700; padding-inline: 28px; } #tasti #piedi:hover { background: var(--oro-vivo); }
-#opzioni { position: absolute; right: 0; bottom: 100%; width: 340px; max-height: calc(100dvh - var(--base)); overflow-y: auto; background: var(--cedro); padding: 8px 0; }
-#opzioni button { position: relative; display: block; width: 100%; text-align: left; white-space: normal; padding: 11px 76px 11px 20px; } #opzioni button:hover { background: var(--cedro-chiaro); } #opzioni b { display: block; font-weight: 500; } #opzioni small { display: block; font-size: 15px; line-height: 1.25; color: var(--lino-tenue); }
-#opzioni button::before { content: ''; position: absolute; right: 20px; top: 13px; width: 36px; height: 20px; border-radius: 10px; background: #8f745f; transition: background .15s; } #opzioni button::after { content: ''; position: absolute; right: 39px; top: 16px; width: 14px; height: 14px; border-radius: 50%; background: var(--cedro); transition: transform .15s; }
+#tasti { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 4px; padding: 0 10px 8px; } #barra button { white-space: nowrap; } #tasti > button, #viste button { border-radius: var(--tondo); padding: 0 14px; font-size: 17px; font-weight: 500; } #tasti button:hover { background: var(--cedro-chiaro); }
+#viste { display: flex; margin-right: auto; } #tasti #apri-viste { display: none; } #tasti [aria-expanded=true] { background: var(--cedro-chiaro); color: var(--oro-vivo); } body.con-pianta #apri-indice { display: none; }
+#tasti #piedi { background: var(--oro); color: var(--cedro); font-weight: 700; padding-inline: 24px; } #tasti #piedi:hover { background: var(--oro-vivo); }
+#opzioni { position: absolute; right: 0; bottom: 100%; width: 360px; border-radius: var(--foglio) 0 0 0; animation: sale .24s cubic-bezier(.2, .8, .3, 1); max-height: calc(100dvh - var(--base)); overflow-y: auto; background: var(--cedro); padding: 12px 8px 4px; } @keyframes sale { from { transform: translateY(22px); opacity: 0; } }
+#opzioni button { position: relative; display: block; width: 100%; text-align: left; white-space: normal; padding: 11px 70px 11px 50px; border-radius: var(--tondo); } #opzioni .i { position: absolute; left: 14px; top: 12px; color: var(--lino-tenue); } #opzioni [aria-pressed=true] .i { color: var(--oro); } #opzioni button:hover { background: var(--cedro-chiaro); } #opzioni b { display: block; font-weight: 500; } #opzioni small { display: block; font-size: 15px; line-height: 1.25; color: var(--lino-tenue); }
+#opzioni button::before { content: ''; position: absolute; right: 14px; top: 13px; width: 36px; height: 20px; border-radius: 10px; background: #8f745f; transition: background .15s; } #opzioni button::after { content: ''; position: absolute; right: 33px; top: 16px; width: 14px; height: 14px; border-radius: 50%; background: var(--cedro); transition: transform .15s; }
 #opzioni [aria-pressed=true]::before { background: var(--oro); } #opzioni [aria-pressed=true]::after { transform: translateX(16px); }
 
 /* Nomi nella scena: cartellino, gambo e punto piantato sul luogo */
-.et { pointer-events: auto; cursor: pointer; font-weight: 700; font-size: 15px; line-height: 1; height: 26px; padding: 5px 8px 6px; background: var(--cedro); color: var(--lino); white-space: nowrap; } .et:hover { background: var(--cedro-chiaro); }
+.et { pointer-events: auto; cursor: pointer; font-weight: 700; font-size: 15px; line-height: 1; height: 26px; padding: 5px 8px 6px; background: var(--cedro); color: var(--lino); white-space: nowrap; border-radius: 8px; } .et:hover { background: var(--cedro-chiaro); }
 .et::after { content: ''; position: absolute; left: calc(50% - 1px); top: 100%; width: 2px; height: 20px; background: var(--lino); } .et::before { content: ''; position: absolute; left: calc(50% - 4px); top: calc(100% + 16px); width: 8px; height: 8px; border-radius: 50%; background: var(--cedro); box-shadow: 0 0 0 2px var(--lino); z-index: 1; }
 .et.scelta { background: var(--cremisi); color: #fff; } .et.scelta::after { background: var(--cremisi); } .et.scelta::before { background: var(--cremisi); }
 
 /* A piedi: una fascia al bordo con il nome del posto; la piantina è incastrata nell'angolo */
 body.piedi :is(#indice, #barra, #scheda) { display: none !important; }
-#passi { --mappa: 168px; display: none; position: fixed; left: 0; right: 0; bottom: 0; height: 56px; padding-left: calc(var(--mappa) + 20px); align-items: center; background: var(--cedro); z-index: 4; } body.piedi #passi { display: flex; }
-#piantina { position: absolute; left: 0; bottom: 0; width: var(--mappa); height: var(--mappa); background: var(--cedro-chiaro); box-shadow: 0 0 0 4px var(--cedro); } .io { fill: #ff6f61; stroke: var(--cedro); stroke-width: 1.5; }
+#passi { --mappa: 176px; display: none; position: fixed; left: 0; right: 0; bottom: 0; height: 60px; padding-left: calc(var(--mappa) + 22px); align-items: center; background: var(--cedro); z-index: 4; } body.piedi #passi { display: flex; }
+#piantina { position: absolute; left: 0; bottom: 0; width: var(--mappa); height: var(--mappa); background: var(--cedro-chiaro); border: solid var(--cedro); border-width: 6px 6px 0 0; border-radius: 0 var(--foglio) 0 0; } .io { fill: #ff6f61; stroke: var(--cedro); stroke-width: 1.5; }
 #dove { font: 700 25px/1 Alegreya, serif; min-width: 0; margin-right: auto; }
-#aiuto { position: fixed; right: 20px; bottom: 0; height: 56px; display: flex; align-items: center; z-index: 5; pointer-events: none; color: var(--lino-tenue); } #aiuto .mouse { display: flex; gap: 20px; } #aiuto .dito { display: none; }
-kbd { display: inline-block; font: 700 14px/1 'Alegreya Sans', sans-serif; color: var(--lino); background: var(--cedro-chiaro); border-radius: 3px; padding: 5px 7px; margin-right: 3px; } kbd:last-of-type { margin-right: 8px; }
-#tocco { display: none; align-self: stretch; } #tocco button { padding: 0 14px; font-weight: 500; white-space: nowrap; } #esci-tocco { background: var(--oro); color: var(--cedro); } #tocco #esci-tocco { font-weight: 700; padding-inline: 18px; }
+#aiuto { position: fixed; right: 20px; bottom: 0; height: 60px; display: flex; align-items: center; z-index: 5; pointer-events: none; color: var(--lino-tenue); } #aiuto .mouse { display: flex; gap: 20px; } #aiuto .dito { display: none; }
+kbd { display: inline-block; font: 700 14px/1 'Alegreya Sans', sans-serif; color: var(--lino); background: var(--cedro-chiaro); border-radius: 6px; padding: 5px 7px; margin-right: 3px; } kbd:last-of-type { margin-right: 8px; }
+#tocco { display: none; align-self: stretch; gap: 4px; padding: 6px 8px 6px 0; } #tocco button { border-radius: var(--tondo); padding: 0 12px; font-weight: 500; white-space: nowrap; } #esci-tocco { background: var(--oro); color: var(--cedro); } #tocco #esci-tocco { font-weight: 700; padding-inline: 18px; }
 
 #misura { position: fixed; top: 0; right: 0; z-index: 9; margin: 0; padding: 9px 12px; max-width: min(420px, 100vw); white-space: pre-wrap; font: 13px/1.45 ui-monospace, Consolas, monospace; background: var(--cedro); color: var(--lino); cursor: copy; }
 /* Da dove partire a piedi: prende il posto della barra */
 body.scegli :is(#barra, #scheda) { display: none !important; } body.scegli #scena canvas { cursor: crosshair; } body.scegli #quadro { cursor: crosshair; }
-#partenza { position: fixed; left: 0; right: 0; bottom: 0; min-height: var(--base); display: flex; align-items: stretch; justify-content: space-between; background: var(--cedro); border-top: 4px solid var(--cremisi); z-index: 4; } body.con-pianta #partenza { left: var(--pannello); } #partenza p { min-width: 0; align-self: center; padding: 12px 20px; font-size: 21px; line-height: 1.2; }
-#partenza small { display: block; font-size: 16px; line-height: 1.25; color: var(--lino-tenue); } #partenza div { display: flex; flex: none; } #partenza button { padding: 0 24px; font-weight: 500; white-space: nowrap; } #partenza button:hover { background: var(--cedro-chiaro); } #partenza #parti { background: var(--oro); color: var(--cedro); font-weight: 700; } #partenza #parti:hover { background: var(--oro-vivo); } body.con-pianta #pianta-partenza { display: none; }
-#pausa { position: fixed; inset: 0 auto 0 0; width: var(--pannello); background: var(--cedro); box-shadow: 0 0 0 200vmax #140c08a6; padding: 32px 28px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; z-index: 6; } #pausa h2 { font-size: 46px; line-height: 1; margin-bottom: auto; } #esci-piedi, #altro-punto { padding: 12px; } :is(#esci-piedi, #altro-punto):hover { background: var(--cedro-chiaro); }
+#partenza { position: fixed; left: 0; right: 0; bottom: 0; min-height: var(--base); display: flex; align-items: stretch; justify-content: space-between; background: var(--cedro); z-index: 4; } body.con-pianta #partenza { left: var(--pannello); } #partenza p { min-width: 0; align-self: center; padding: 12px 20px; font-size: 21px; line-height: 1.2; }
+#partenza small { display: block; font-size: 16px; line-height: 1.25; color: var(--lino-tenue); } #partenza div { display: flex; align-items: center; gap: 6px; flex: none; padding: 0 12px; } #partenza button { height: 48px; border-radius: var(--tondo); padding: 0 18px; font-weight: 500; white-space: nowrap; } #partenza button:hover { background: var(--cedro-chiaro); } #partenza #parti { background: var(--oro); color: var(--cedro); font-weight: 700; } #partenza #parti:hover { background: var(--oro-vivo); } body.con-pianta #pianta-partenza { display: none; }
+#pausa { position: fixed; inset: 0 auto 0 0; width: var(--pannello); background: var(--cedro); box-shadow: 0 0 0 200vmax #140c08a6; padding: 32px 28px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; z-index: 6; } #pausa h2 { font-size: 46px; line-height: 1; margin-bottom: auto; } #esci-piedi, #altro-punto { padding: 12px; } #pausa button { border-radius: var(--tondo); } :is(#esci-piedi, #altro-punto):hover { background: var(--cedro-chiaro); }
 
 /* Attesa: la prima inquadratura della scena, che passa dalla notte al mattino mentre si carica. Il foglio sta dove poi c'è la pianta;
    dove la pianta non c'è sta in basso, o di lato se lo schermo è basso e largo. */
 #carico { --fatto: 0; --dura: 1s; position: fixed; inset: 0; z-index: 10; background: var(--cedro); overflow: hidden; transition: opacity 1.1s ease-in-out; } #carico.via { opacity: 0; pointer-events: none; }
-.veduta { position: absolute; inset: 0 0 var(--base) var(--pannello); overflow: hidden; } .veduta img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.veduta { position: absolute; inset: 0 0 var(--base) var(--pannello); overflow: hidden; border-radius: var(--foglio) 0 0 var(--foglio); } .veduta img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .notte { position: absolute; inset: 0; background: linear-gradient(#10153a, #232a5c 55%, #4a3d63); opacity: calc(.8 * (1 - var(--fatto))); transition: opacity var(--dura) linear; will-change: opacity; }
 .foglio { position: absolute; inset: 0 auto 0 0; width: var(--pannello); display: flex; flex-direction: column; justify-content: flex-end; padding: 32px 28px 40px; background: var(--cedro); }
 .foglio h2 { font-size: 46px; line-height: .98; letter-spacing: -.02em; margin-bottom: auto; }
@@ -124,24 +130,24 @@ body.scegli :is(#barra, #scheda) { display: none !important; } body.scegli #scen
 .guasta :is(#carico-barra, #carico-passo, .pazienza) { display: none; }
 /* Stretto: telefoni, anche coricati. La stessa condizione è in mezzo.js */
 @media (max-width: 860px), (max-height: 520px) {
-  body.con-pianta:not(.piedi) #scena { left: var(--fianco); } body.con-pianta :is(#barra, #partenza) { left: 0; } body.con-pianta #apri-indice { display: block; } body.con-pianta #partenza { display: none; }
+  body.con-pianta:not(.piedi) #scena { left: var(--fianco); border-radius: 0 0 var(--foglio) var(--foglio); } body.con-pianta :is(#barra, #partenza) { left: 0; } body.con-pianta #apri-indice { display: inline-flex; } body.con-pianta #partenza { display: none; }
   #indice { width: 100%; bottom: var(--tasti); } body.scegli #indice { bottom: 0; } .riga { padding-block: 9px; }
-  #tasti > button { flex: 1; padding: 0 6px; } #tasti > button ~ button { border-left: 1px solid var(--filo); } #apri-viste { display: block; } #tasti #piedi { padding-inline: 6px; border: 0; }
-  #viste { display: none; position: absolute; left: 0; right: 0; bottom: 100%; margin: 0; background: var(--cedro); flex-direction: column; } #viste.aperte { display: flex; } #viste button { padding: 15px 20px; text-align: left; font: 700 21px/1.1 Alegreya, serif; } #viste button + button { border-top: 1px solid var(--filo); }
-  #opzioni { left: 0; width: auto; }
+  :root { --tasti: 66px; } #tasti { padding-inline: 8px; } #tasti > button { flex: 1; flex-direction: column; gap: 3px; padding: 0 4px; font-size: 15px; line-height: 1; } #tasti > button .i { width: 23px; height: 23px; } #tasti #apri-viste { display: inline-flex; } #tasti #piedi { padding-inline: 4px; }
+  #viste { display: none; position: absolute; left: 0; right: 0; bottom: 100%; margin: 0; background: var(--cedro); flex-direction: column; padding: 12px 8px 0; border-radius: var(--foglio) var(--foglio) 0 0; animation: sale .24s cubic-bezier(.2, .8, .3, 1); } #viste.aperte { display: flex; } #viste button { justify-content: flex-start; gap: 14px; padding: 13px 14px; font: 700 21px/1.1 Alegreya, serif; } #viste .i { color: var(--oro); }
+  #opzioni { left: 0; width: auto; border-radius: var(--foglio) var(--foglio) 0 0; } #chiudi-indice .i { transform: rotate(-90deg); }
   #scheda { position: fixed; left: 0; right: 0; bottom: var(--base); max-height: 44svh; padding: 18px 20px 0; z-index: 3; } #scheda h2 { font-size: 29px; }
-  #partenza { flex-direction: column; } #partenza p { align-self: stretch; padding: 14px 20px; } #partenza div { height: var(--tasti); } #partenza button { flex: 1; padding: 0 8px; } #partenza #parti { flex: 1.5; }
-  #passi { --mappa: 116px; top: 0; bottom: auto; height: 50px; padding-left: calc(var(--mappa) + 14px); } #piantina { top: 0; bottom: auto; } #dove { font-size: 20px; } #aiuto { left: 0; right: 0; height: auto; justify-content: center; padding: 14px 20px; background: var(--cedro); color: var(--lino); text-align: center; transition: opacity .6s; } #aiuto.via { opacity: 0; }
-  #pausa { inset: auto 0 0 0; width: auto; padding: 24px 20px; } #pausa h2 { font-size: 31px; margin-bottom: 14px; }
-  .veduta { left: 0; } .foglio { inset: auto 0 0 0; width: auto; padding: 20px; } .foglio h2 { font-size: clamp(28px, 8.4vw, 44px); margin-bottom: 18px; }
+  #partenza { flex-direction: column; } #partenza p { align-self: stretch; padding: 14px 20px; } #partenza div { padding: 0 12px 12px; } #partenza button { flex: 1; padding: 0 6px; } #partenza #parti { flex: 1.5; }
+  #passi { --mappa: 120px; top: 0; bottom: auto; height: 54px; padding-left: calc(var(--mappa) + 14px); } #piantina { top: 0; bottom: auto; border-width: 0 6px 6px 0; border-radius: 0 0 var(--foglio) 0; } #dove { font-size: 20px; } #aiuto { left: 0; right: 0; height: auto; justify-content: center; padding: 14px 20px; background: var(--cedro); color: var(--lino); text-align: center; border-radius: var(--foglio) var(--foglio) 0 0; transition: opacity .6s; } #aiuto.via { opacity: 0; }
+  #pausa { border-radius: var(--foglio) var(--foglio) 0 0; inset: auto 0 0 0; width: auto; padding: 24px 20px; } #pausa h2 { font-size: 31px; margin-bottom: 14px; }
+  .veduta { left: 0; border-radius: 0; } .foglio { inset: auto 0 0 0; width: auto; padding: 24px 20px 20px; border-radius: var(--foglio) var(--foglio) 0 0; } .foglio h2 { font-size: clamp(28px, 8.4vw, 44px); margin-bottom: 18px; }
 }
-@media (max-width: 400px) { #tocco button { padding-inline: 10px; } #tocco #esci-tocco { padding-inline: 13px; } #dove { font-size: 18px; } }
+@media (max-width: 440px) { #passi { flex-direction: column; align-items: stretch; height: 90px; padding-top: 12px; } #dove { font-size: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; margin: 0; min-height: 26px; } #tocco { flex: 1; align-self: auto; justify-content: space-between; margin-left: -10px; } #tocco button { padding-inline: 10px; } }
 /* Coricato: una riga sola in basso, la scheda di lato */
 @media (orientation: landscape) and (max-height: 520px) {
-  :root { --base: 50px; --giorno: 50px; --tasti: 50px; } #barra { flex-direction: row; } #giorno { flex: 1; } #tasti { flex: none; width: 400px; max-width: 56%; } #viste { left: auto; width: 400px; max-width: 56%; } #viste button { padding-block: 11px; } #opzioni { left: auto; width: 400px; max-width: 56%; }
-  #scheda { right: auto; top: 0; width: min(44%, 360px); max-height: none; } #partenza { flex-direction: row; } #partenza p { align-self: center; padding-block: 6px; font-size: 18px; } #partenza div { height: auto; flex: none; } #partenza button, #partenza #parti { flex: none; padding-inline: 18px; }
+  :root { --base: 60px; --giorno: 60px; --tasti: 60px; } #barra { flex-direction: row; } #giorno { flex: 1; } #tasti { flex: none; width: 400px; max-width: 56%; padding: 6px 8px 6px 0; } #viste { left: auto; width: 400px; max-width: 56%; } #viste button { padding-block: 9px; } :is(#viste, #opzioni) { border-radius: var(--foglio) 0 0 0 !important; } #opzioni { left: auto; width: 400px; max-width: 56%; }
+  body:not(.piedi) #scena { border-radius: 0 !important; } #scheda { right: auto; top: 0; width: min(44%, 360px); max-height: none; } #partenza { flex-direction: row; } #partenza p { align-self: center; padding-block: 6px; font-size: 18px; } #partenza div { padding: 6px 10px; } #partenza button, #partenza #parti { flex: none; padding-inline: 18px; }
   #indice header { padding-block: 10px 8px; } #indice h1 { font-size: 22px; } #pianta { flex-direction: row; } #indice #quadro { width: 46%; height: auto; } #legenda { display: none; }
-  .foglio { inset: 0 auto 0 0; width: min(38%, 300px); } .foglio h2 { font-size: 30px; margin-bottom: auto; }
+  .foglio { inset: 0 auto 0 0; width: min(38%, 300px); border-radius: 0; } .foglio h2 { font-size: 30px; margin-bottom: auto; }
 }
 @media (pointer: coarse) { #aiuto .mouse { display: none; } #aiuto .dito { display: inline; } body.piedi #tocco { display: flex; } }
 @media (pointer: coarse) and (min-width: 861px) and (min-height: 521px) { #aiuto { right: 240px; transition: opacity .6s; } #aiuto.via { opacity: 0; } }
