@@ -16,3 +16,5 @@ export function sorveglia(tela) {
     const d = document.createElement('p'); d.className = 'guasto'; d.setAttribute('role', 'alert'); d.textContent = gia ? 'La scheda grafica si è fermata di nuovo. Chiudi le altre schede e le altre app, poi ricarica la pagina.' : 'La scheda grafica si è fermata. Riapro in versione più leggera…'; document.body.append(d);
     if (!gia) { u.searchParams.delete('pieno'); u.searchParams.set('leggero', ''); u.searchParams.set('ripresa', '1'); setTimeout(() => location.replace(u), 1500); } });
 }
+/** Schermi stretti o bassi: pianta a tutto schermo e schede che salgono dalla barra. La stessa condizione è in stile.css. */
+export const stretto = globalThis.matchMedia?.('(max-width: 860px), (max-height: 520px)');

@@ -4,6 +4,7 @@ import { CUBITO as C, GRANDE_CORTILE as G, SCALINATA as S, SCALA_EST as E, TERRA
 import { mura, interno, canale, vasche } from './pianta.js';
 import { ostacoli } from './tempio.js';
 import { BASI, linkBibbia, linkVoce } from './luoghi.js';
+import { stretto } from './mezzo.js';
 
 const $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
 const crea = (tag, props = {}, ...figli) => { const e = Object.assign(document.createElement(tag), props); e.append(...figli.filter(f => f != null)); return e; };
@@ -26,7 +27,7 @@ function disegno(vie, case_) {
 
 export function creaUI({ LUOGHI, RACCONTI, vie, case_, vicine, su }) {
   document.body.append(svg('svg', { class: 'riserva', 'aria-hidden': 'true' }, svg('defs', {}, disegno(vie, case_))));
-  const stretto = matchMedia('(max-width: 860px)'), calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const elenco = $('#elenco'), quadro = $('#quadro'), tab = [...document.querySelectorAll('[data-gruppo]')], perId = Object.fromEntries(LUOGHI.map(l => [l.id, l]));
   const mondo = svg('g', { class: 'mondo' }, svg('use', { href: '#disegno' }), svg('path', { class: 'd-percorso' })), linee = svg('g', { class: 'linee' }), punti = svg('g', { class: 'punti' }), occhio = svg('g', { class: 'occhio' }, svg('path', { d: 'M0 0L-10 -23A25 25 0 0 1 10 -23Z' }), svg('circle', { r: 4 }));
   const nord = svg('g', { class: 'nord' }, svg('path', { d: 'M0 9V-9M-3.5 -4.5L0 -9L3.5 -4.5' }), svg('text', { y: -13 }, 'N')); quadro.append(mondo, occhio, linee, punti, nord);
@@ -65,20 +66,27 @@ export function creaUI({ LUOGHI, RACCONTI, vie, case_, vicine, su }) {
   }
 
   // ---- Pannello, schede e finestre
-  const apriPannello = si => { document.body.classList.toggle('con-pianta', si); $('#apri-indice').setAttribute('aria-expanded', si); dispatchEvent(new Event('resize')); if (si) { inquadra(); lega(); } };
-  $('#apri-indice').onclick = () => { apriPannello(true); $('#chiudi-indice').focus(); }; $('#chiudi-indice').onclick = () => { apriPannello(false); $('#apri-indice').focus(); };
-  stretto.addEventListener('change', e => apriPannello(!e.matches));
-  for (const t of tab) t.onclick = () => { gruppo = t.dataset.gruppo; cerca = $('#cerca').value = ''; if (racconto) su.chiudi(); else mostra(); };
+  const apriPannello = si => { document.body.classList.toggle('con-pianta', si); $('#apri-indice').setAttribute('aria-expanded', si); dispatchEvent(new Event('resize')); if (si) { quadro.classList.add('subito'); inquadra(); lega(); quadro.getBoundingClientRect(); requestAnimationFrame(() => quadro.classList.remove('subito')); } };
+  $('#apri-indice').onclick = $('#pianta-partenza').onclick = () => { const si = !document.body.classList.contains('con-pianta'); apriPannello(si); if (si) $('#chiudi-indice').focus({ focusVisible: false }); }; $('#chiudi-indice').onclick = () => { apriPannello(false); $('#apri-indice').focus({ focusVisible: false }); };
+  stretto.addEventListener('change', e => { apriPannello(!e.matches); scheda(); });
+  for (const t of tab) t.onclick = () => { gruppo = t.dataset.gruppo; cerca = $('#cerca').value = ''; if (scelto || racconto) su.chiudi(); else mostra(); }; // la scheda sta al posto dell'elenco
   $('#gruppi').addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; const n = tab[(tab.indexOf(document.activeElement) + d + tab.length) % tab.length]; n.focus(); n.click(); });
-  $('#cerca').oninput = e => { cerca = e.target.value; mostra(); }; new ResizeObserver(() => { inquadra(); lega(); }).observe(quadro);
-  const opz = $('#opzioni'), apriOpz = $('#apri-opzioni'), mostraOpz = si => { opz.hidden = !si; apriOpz.setAttribute('aria-expanded', si); }; apriOpz.onclick = () => mostraOpz(opz.hidden);
-  addEventListener('pointerdown', e => { if (!opz.hidden && !e.target.closest('#opzioni, #apri-opzioni')) mostraOpz(false); }, true); addEventListener('keydown', e => { if (e.key === 'Escape' && !opz.hidden) { mostraOpz(false); apriOpz.focus(); e.stopImmediatePropagation(); } }, true);
+  $('#cerca').oninput = e => { cerca = e.target.value; if (scelto) su.chiudi(); else mostra(); }; new ResizeObserver(() => { inquadra(); lega(); }).observe(quadro);
+  // Fogli che salgono dalla barra: uno alla volta, si chiudono toccando altrove
+  const fogli = [['#apri-opzioni', '#opzioni', (e, si) => { e.hidden = !si; }], ['#apri-viste', '#viste', (e, si) => e.classList.toggle('aperte', si)]].map(([b, f, metti]) => ({ b: $(b), f: $(f), si: false, apri(si) { this.si = si; metti(this.f, si); this.b.setAttribute('aria-expanded', si); } }));
+  for (const o of fogli) o.b.onclick = () => { const si = !o.si; fogli.forEach(a => a.apri(a === o && si)); if (stretto.matches) apriPannello(false); };
+  $('#viste').addEventListener('click', () => fogli[1].apri(false));
+  addEventListener('pointerdown', e => { for (const o of fogli) if (o.si && !o.f.contains(e.target) && !o.b.contains(e.target)) o.apri(false); }, true); addEventListener('keydown', e => { const o = e.key === 'Escape' && fogli.find(o => o.si); if (o) { o.apri(false); o.b.focus(); e.stopImmediatePropagation(); } }, true);
+  // La scena occupa solo lo spazio lasciato libero da barra, scheda e scelta della partenza
+  const radice = document.documentElement, alto = e => e.offsetParent === null && !e.offsetHeight ? 0 : e.offsetHeight; let misure = '';
+  function assesta() { const s = $('#scheda'), base = Math.max(alto($('#barra')), alto($('#partenza'))), su = stretto.matches && alto(s), lato = su && s.offsetTop === 0, a = `${base + (lato ? 0 : su || 0)}px`, b = `${lato ? s.offsetWidth : 0}px`; if (document.body.classList.contains('con-pianta') && stretto.matches || misure === a + b) return; misure = a + b; radice.style.setProperty('--sotto', a); radice.style.setProperty('--fianco', b); dispatchEvent(new Event('resize')); }
+  const occhi = new ResizeObserver(assesta); for (const e of ['#barra', '#partenza', '#scheda', '#indice']) occhi.observe($(e));
 
   function scheda() {
-    const s = $('#scheda'); s.hidden = !scelto; if (!scelto) return; const l = scelto, f = [crea('button', { type: 'button', className: 'chiudi', textContent: 'Chiudi', onclick: su.chiudi }), crea('h2', { textContent: l.nome }), crea('p', { className: 'base' }, segno(l.base), BASI[l.base]), crea('p', { className: 'testo', textContent: l.testo }),
+    const s = $('#scheda'), casa = stretto.matches ? document.body : $('#pianta'); if (s.parentNode !== casa) casa.append(s); document.body.classList.toggle('con-scheda', !!scelto); s.hidden = !scelto; if (!scelto) return; const l = scelto, f = [racconto ? crea('p', { className: 'tappa', textContent: `${racconto.r.nome}, tappa ${racconto.i + 1} di ${racconto.r.tappe.length}` }) : null, crea('button', { type: 'button', className: 'chiudi', textContent: 'Chiudi', onclick: su.chiudi }), crea('h2', { textContent: l.nome }), crea('p', { className: 'base' }, segno(l.base), BASI[l.base]), crea('p', { className: 'testo', textContent: l.testo }),
       l.rif.length ? crea('ul', { className: 'rif' }, ...l.rif.map(r => crea('li', {}, link(r, linkBibbia(r))))) : null, crea('p', { className: 'voce' }, link('Leggi la voce su WOL', linkVoce(l.voce)))];
-    if (racconto) { const { r, i } = racconto, vai = (j, c) => crea('button', { type: 'button', className: c, onclick: () => su.racconta(r, j) }, c === 'avanti' ? 'Avanti: ' + perId[r.tappe[j]].nome : 'Indietro'); f.push(crea('div', { className: 'tappe' }, i ? vai(i - 1, 'prima') : null, i < r.tappe.length - 1 ? vai(i + 1, 'avanti') : crea('button', { type: 'button', className: 'avanti', textContent: 'Fine del racconto', onclick: su.chiudi }))); }
-    else if (!l.dentro) f.push(crea('button', { type: 'button', className: 'cammina', textContent: 'Cammina qui', onclick: su.piedi }));
+    if (racconto) { const { r, i } = racconto, vai = (j, c) => crea('button', { type: 'button', className: c, onclick: () => su.racconta(r, j) }, c === 'avanti' ? 'Avanti: ' + perId[r.tappe[j]].nome : 'Indietro'); f.push(crea('div', { className: 'azioni' }, crea('div', { className: 'filo', ariaHidden: 'true' }, ...r.tappe.map((_, j) => crea('i', { className: j <= i ? 'fatta' : '' }))), crea('div', { className: 'tappe' }, i ? vai(i - 1, 'prima') : null, i < r.tappe.length - 1 ? vai(i + 1, 'avanti') : crea('button', { type: 'button', className: 'avanti', textContent: 'Fine del racconto', onclick: su.chiudi })))); }
+    else if (!l.dentro) f.push(crea('div', { className: 'azioni' }, crea('button', { type: 'button', className: 'cammina', textContent: 'Cammina qui', onclick: su.piedi })));
     s.replaceChildren(...f.filter(Boolean)); s.scrollTop = 0;
   }
 
@@ -92,6 +100,6 @@ export function creaUI({ LUOGHI, RACCONTI, vie, case_, vicine, su }) {
   }
   // Mentre si sceglie la partenza, ogni punto della pianta è buono
   quadro.addEventListener('click', e => { if (!M || e.target.closest('.punti') || !document.body.classList.contains('scegli')) return; const b = quadro.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; if (stretto.matches) apriPannello(false); su.punto((x - M[4]) / M[0], (y - M[5]) / M[3]); });
-  const stato = (l, r) => { scelto = l; racconto = r ?? null; if (l && !r && !cerca) gruppo = l.g; if (r) { gruppo = 'Racconti'; cerca = $('#cerca').value = ''; } if (l && stretto.matches) apriPannello(false); mostra(); scheda(); };
+  const stato = (l, r) => { scelto = l; racconto = r ?? null; if (l && !r && !cerca) gruppo = l.g; if (r) { gruppo = 'Racconti'; cerca = $('#cerca').value = ''; } if (l) apriPannello(!stretto.matches); mostra(); scheda(); inquadra(); lega(); };
   mostra(); return { stato, segui, passi, posto, stringi: () => { if (stretto.matches) apriPannello(false); } };
 }

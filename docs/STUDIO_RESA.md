@@ -189,3 +189,12 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - **Foto della scena al posto del disegno**: è la prima inquadratura vera. La camera tiene fisso l'angolo verticale, quindi un ritaglio centrato ad altezza piena coincide con il 3D fino a 2,4:1.
 - **Forme di schermo**: foglio nel posto della pianta sul computer, in basso sul telefono dritto, di lato sul telefono coricato.
 - **Fine vera**: si aspetta che la scheda grafica abbia finito il primo disegno (`fenceSync`), non solo che il programma l'abbia chiesto.
+
+## Interfaccia agganciata (2/1/2027)
+
+- **Problema**: sei riquadri separati con margini e ombre, sopra una scena a tutto schermo. Sembravano sospesi e coprivano il soggetto.
+- **Regola**: un solo telaio. La scena finisce dove cominciano i comandi; `ui.js` misura barra e scheda e ridimensiona la scena (`--sotto`, `--fianco`), così il luogo scelto resta al centro di ciò che si vede.
+- **Fonti** [ricerca, solo riassunto]: fogli dal basso larghi quanto lo schermo sul telefono (Material, material.io/components/sheets-bottom); ancorati al bordo e attenti a non coprire il contenuto che serve, non uno sopra l'altro (Nielsen Norman Group, nngroup.com/articles/bottom-sheet). La barra con la giornata è una scelta nostra.
+- **Nomi**: cartellino, gambo e un punto piantato sul luogo.
+- **Chromium**: un foglio del tutto opaco largo quanto la scena faceva ritagliare male il canvas (grigio in alto, visto con il disegno via software). `opacity: .999` lo evita.
+- La condizione "schermo stretto" è in `mezzo.js` e, uguale, in `stile.css`.

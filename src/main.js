@@ -13,7 +13,7 @@ import { dentroReggia, suoloReggia } from './reggia.js';
 import { creaSonde } from './sonde.js';
 import { creaRimbalzo } from './rimbalzo.js';
 import { conMasse } from './orizzonti.js';
-import { LEGGERO, riuscito, senza, sorveglia } from './mezzo.js';
+import { LEGGERO, riuscito, senza, sorveglia, stretto } from './mezzo.js';
 import { avanza, disegnata, finita, guasta } from './attesa.js';
 import { cieloConNubi, creaNubi } from './nubi.js';
 import { creaSuolo } from './suolo.js';
@@ -49,7 +49,7 @@ import { creaUI } from './ui.js';
 import { creaSuoni } from './suoni.js';
 import { vicine } from './strade.js';
 
-const $ = s => document.querySelector(s); document.body.classList.toggle('con-pianta', !matchMedia('(max-width: 860px)').matches); // prima di misurare la scena
+const $ = s => document.querySelector(s); document.body.classList.toggle('con-pianta', !stretto.matches); // prima di misurare la scena
 // Attesa: le mura si tracciano man mano che la città si carica; ogni passo lascia al browser il tempo di disegnarlo
 addEventListener('error', e => { if (!window.app) guasta('La città non si è caricata. Ricarica la pagina; se succede ancora, aggiorna il browser o la scheda grafica.'); }); addEventListener('unhandledrejection', () => dispatchEvent(new Event('error')));
 const parametri = new URLSearchParams(location.search), leggero = LEGGERO;
@@ -99,7 +99,7 @@ function impostaOra(h) {
   { const u = cielo.material.uniforms, nubi = u.cloudCoverage.value; u.showSunDisc.value = 0; u.cloudCoverage.value = 0; u.grigio.value = .12; occhioAria.update(renderer, scenaAria); u.cloudCoverage.value = nubi; valle = h < 12 ? THREE.MathUtils.smoothstep(basso, .15, .9) * giorno : 0; if (resa) resa.mix.uniforms.valle.value = valle; }
   cielo.material.uniforms.showSunDisc.value = 0; cielo.material.uniforms.grigio.value = .45; envCielo?.dispose(); envCielo = pmrem.fromScene(scenaEnv, 0, .1, 9000); cielo.material.uniforms.showSunDisc.value = 1; cielo.material.uniforms.grigio.value = 0;
   scena.environment = envCielo.texture; scena.environmentIntensity = 1; fumo?.luce.copy(sole.color).multiplyScalar(sole.intensity * .13).addScalar(.005 + .055 * crep); sonde?.avvia(); rimbalzo?.avvia(terraEnv.material.color, sole); nubi.avvia(sole, dirSole, diNotte ? 0 : U.cloudCoverage.value / .27); ferma = 0; lontanaVecchia = performance.now();
-  if (resa) resa.luci.value = notte; $('#ora-testo').textContent = `${Math.floor(h) % 24}:${String(Math.floor((h % 1) * 60 / 5) * 5).padStart(2, '0')}`; ombraVecchia = '';
+  if (resa) resa.luci.value = notte; $('#barra').style.setProperty('--p', ((h - 5) / 18.95).toFixed(4)); $('#ora-testo').textContent = `${Math.floor(h) % 24}:${String(Math.floor((h % 1) * 60 / 5) * 5).padStart(2, '0')}`; ombraVecchia = '';
 }
 // Una sola mappa d'ombra che segue lo sguardo: fitta da vicino, ampia da lontano
 function aggiornaOmbra(centro, dist) {
@@ -181,7 +181,7 @@ for (const l of LUOGHI) {
   l.pos = new THREE.Vector3(l.p[0], l.p[1] + (l.p[3] ? quota(l.p[0], l.p[2]) : 0), l.p[2]);
   const e = document.createElement('div'); e.className = 'et'; e.append(l.nome);
   e.addEventListener('pointerdown', ev => { ev.stopPropagation(); apri(l); });
-  l.et = new CSS2DObject(e); l.et.center.set(.5, 1.35); l.et.position.copy(l.pos); l.et.userData.el = e; scena.add(l.et);
+  l.et = new CSS2DObject(e); l.et.center.set(.5, 1.77); l.et.position.copy(l.pos); l.et.userData.el = e; scena.add(l.et);
 }
 const v = new THREE.Vector3();
 function aggiornaEtichette() { // mostra le più pertinenti senza sovrapporle
@@ -190,7 +190,7 @@ function aggiornaEtichette() { // mostra le più pertinenti senza sovrapporle
   for (const { l, d } of ord) {
     let ok = conEtichette && !cammina && (l.g === 'Tempio' ? d0 < 210 && d > 4 : d > 12 && d < 1500 && d0 > 120);
     if (l === scelto) ok = !cammina;
-    if (ok) { v.copy(l.pos).project(camera); const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, b = l.nome.length * 3.9 + 14; ok = v.z < 1 && x > b && x < w - b && y > 34 && y < h - 84 && !(rs && x + b > rs.left - bordo.left && x - b < rs.right - bordo.left && y > rs.top && y - 40 < rs.bottom) && Math.abs(v.y) < 1 && !presi.some(p => Math.abs(p[0] - x) < b + p[2] && Math.abs(p[1] - y) < 34); if (ok) presi.push([x, y, b]); }
+    if (ok) { v.copy(l.pos).project(camera); const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, b = l.nome.length * 3.9 + 14; ok = v.z < 1 && x > b && x < w - b && y > 50 && y < h - 8 && !(rs && x + b > rs.left - bordo.left && x - b < rs.right - bordo.left && y > rs.top && y - 50 < rs.bottom) && Math.abs(v.y) < 1 && !presi.some(p => Math.abs(p[0] - x) < b + p[2] && Math.abs(p[1] - y) < 54); if (ok) presi.push([x, y, b]); }
     l.et.visible = ok; l.et.userData.el.classList.toggle('scelta', l === scelto);
   }
 }
@@ -231,7 +231,7 @@ function apri(l, racconto) {
   if (partenza.attiva && !racconto && !l.dentro) { ui.stringi(); partenza.scegli(...postoDi(l)); return; }
   if (partenza.attiva) partenza.chiudi();
   scelto = l; if (!racconto) togliVia(); ui.stato(l, racconto);
-  spaccato(!!l.dentro); const mira = l.pos.clone().add(new THREE.Vector3(...(l.mira ?? [0, -4, 0]))); const occhio = l.pos.clone().add(new THREE.Vector3(...l.occhio)); if (matchMedia('(max-width: 860px)').matches) mira.y -= occhio.distanceTo(mira) * .2; // sul telefono la scheda copre il basso: il luogo va in alto
+  spaccato(!!l.dentro); const mira = l.pos.clone().add(new THREE.Vector3(...(l.mira ?? [0, -4, 0]))); const occhio = l.pos.clone().add(new THREE.Vector3(...l.occhio));
   vola(occhio, mira);
 }
 function racconta(r, i) {
@@ -300,7 +300,7 @@ function fotogramma(dt = .016, t = 0) {
   fumo.aggiorna(t); tempio.fiamme.material.color.setRGB(9, 4.6, 1.5).multiplyScalar(.92 + .08 * Math.sin(t * 11) * Math.sin(t * 7.3));
   camera.updateMatrixWorld(); aggiornaEtichette(); ui.segui(camera, camera.getWorldDirection(v), cammina); composer.render(dt); ritmo.fine(adesso, [`${resa.w} x ${resa.hh} punti`]); etich.render(scena, camera);
 }
-addEventListener('resize', () => { camera.aspect = LW() / LH(); camera.updateProjectionMatrix(); renderer.setPixelRatio(densita()); renderer.setSize(LW(), LH()); composer.setPixelRatio(densita()); composer.setSize(LW(), LH()); etich.setSize(LW(), LH()); });
+addEventListener('resize', () => { camera.aspect = LW() / LH(); camera.updateProjectionMatrix(); renderer.setPixelRatio(densita()); renderer.setSize(LW(), LH()); composer.setPixelRatio(densita()); composer.setSize(LW(), LH()); etich.setSize(LW(), LH()); if (window.app) fotogramma(); });
 camera.position.set(150, 60, 110); orbita.target.set(14, 5, 3); VISTE.tempio();
 if (parametri.has('luogo')) { const l = LUOGHI.find(l => l.id === parametri.get('luogo')); if (l) apri(l); }
 if (parametri.has('fresca')) { const u = new URL(location.href); u.searchParams.delete('fresca'); history.replaceState(null, '', u); } // vedi index.html
