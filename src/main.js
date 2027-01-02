@@ -14,6 +14,7 @@ import { creaSonde } from './sonde.js';
 import { creaRimbalzo } from './rimbalzo.js';
 import { conMasse } from './orizzonti.js';
 import { LEGGERO, riuscito, senza, sorveglia } from './mezzo.js';
+import { avanza, disegnata, finita, guasta } from './attesa.js';
 import { cieloConNubi, creaNubi } from './nubi.js';
 import { creaSuolo } from './suolo.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -50,8 +51,7 @@ import { vicine } from './strade.js';
 
 const $ = s => document.querySelector(s); document.body.classList.toggle('con-pianta', !matchMedia('(max-width: 860px)').matches); // prima di misurare la scena
 // Attesa: le mura si tracciano man mano che la città si carica; ogni passo lascia al browser il tempo di disegnarlo
-const avanza = (quota, testo) => { document.querySelectorAll('.plastico svg').forEach((e, i, l) => { const su = i / (l.length - 1) <= quota + .001; if (su && !e.classList.contains('su')) { e.style.transitionDelay = `${Math.max(0, i - (avanza.n ?? 0)) * .28}s`; e.classList.add('su'); avanza.n0 = i + 1; } }); avanza.n = avanza.n0; if (quota >= 1) document.querySelector('.plastico')?.classList.add('mura'); $('#carico-testo').textContent = testo; return new Promise(r => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 120); }); };
-addEventListener('error', e => { if ($('#carico') && !window.app) $('#carico-testo').textContent = 'La città non si è caricata. Ricarica la pagina; se succede ancora, aggiorna il browser o la scheda grafica.'; }); addEventListener('unhandledrejection', () => dispatchEvent(new Event('error')));
+addEventListener('error', e => { if (!window.app) guasta('La città non si è caricata. Ricarica la pagina; se succede ancora, aggiorna il browser o la scheda grafica.'); }); addEventListener('unhandledrejection', () => dispatchEvent(new Event('error')));
 const parametri = new URLSearchParams(location.search), leggero = LEGGERO;
 // ?senza=colore,fiamme,riflessi spegne i singoli effetti, per confrontarli
 const area = $('#scena'), LW = () => area.clientWidth, LH = () => area.clientHeight;
@@ -113,16 +113,16 @@ function aggiornaOmbra(centro, dist) {
 }
 
 // ---- Costruzione
-avviaFlusso(renderer, { leggero, suCambio: () => { ferma = 0; } }); preparaAtlanti(ktx); anticipa([...['anziano', 'bambina', 'bambino', 'donna_a', 'donna_b', 'donna_c', 'sacerdote_1', 'sacerdote_2', 'seduto', 'uomo_a', 'uomo_b', 'uomo_c', 'macinatrice', 'tessitrice', 'vasaio', 'mercante', 'pastore', 'guardia'].map(n => 'persone/' + n), ...NOMI.map(n => 'arredi/' + n)]); await avanza(.4, 'Rilevo le valli'); await caricaTerreno(); impostaOra(7.6);
-await avanza(.8, 'Preparo le case');
+avviaFlusso(renderer, { leggero, suCambio: () => { ferma = 0; } }); preparaAtlanti(ktx); anticipa([...['anziano', 'bambina', 'bambino', 'donna_a', 'donna_b', 'donna_c', 'sacerdote_1', 'sacerdote_2', 'seduto', 'uomo_a', 'uomo_b', 'uomo_c', 'macinatrice', 'tessitrice', 'vasaio', 'mercante', 'pastore', 'guardia'].map(n => 'persone/' + n), ...NOMI.map(n => 'arredi/' + n)]); await avanza(); await caricaTerreno(); impostaOra(7.6);
+await avanza();
 const [tempio, citta] = await Promise.all([creaTempio(), creaCitta()]), terreno = creaTerreno(), suoli = [terreno], acque = await creaAcque(campiona, tempio.gruppo); terreno.add(acque.sponda); citta.gruppo.add(acque.pietre); citta.minori.push(acque.pietre); terreno.updateMatrixWorld(true); citta.gruppo.updateMatrixWorld(true);
 terreno.traverse(o => { if (o.isMesh && o !== terreno) suoli.push(o); }); citta.gruppo.traverse(o => { if (o.isMesh && [M.selciato, M.battuto, M.lastre].includes(o.material)) suoli.push(o); });
-await avanza(1, 'Alzo le mura');
+await avanza();
 const quote = creaQuote(suoli.filter(o => o.isMesh)), aTerra = (x, z) => quote(x, z, citta.posti.terra(x, z) + .8) ?? citta.posti.terra(x, z), PASCOLI = [[262, 250, 26], [285, 60, 18], [150, 640, 16], [-95, 300, 20], [330, 420, 22], [110, 900, 14]], persone = await creaPersone(citta.vie, quote, citta.posti.case_, citta.posti.piazze, citta.posti.cortili, PASCOLI);
 const arredi = await creaArredi(disponi({ ...citta.posti, terra: aTerra, pascoli: PASCOLI, YG: YG + .1, gente: persone.userData.elenco, corte: { sedili: citta.posti.sedili, gruppi: persone.userData.elenco.filter(p => p.y > YG - .5 && p.y < YG + .5) } }));
 scena.add(terreno, tempio.gruppo, citta.gruppo, persone, arredi); if (!senza.has('lontananze')) scena.add(await creaLontananze());
 fumo = creaFumo(new THREE.Vector3(96.6 * C, 9.6 * C, 0)); const suoloVivo = creaSuolo(); scena.add(suoloVivo.gruppo);
-await avanza(1, 'Chiamo gli abitanti');
+await avanza();
 await bozzePronte(); collegaFlusso(scena, camera);
 // L'oro interno riflette la sala, non il cielo
 function ambienteInterno() {
@@ -152,7 +152,7 @@ sonde = creaSonde(renderer, scena, () => {
 if (!leggero && !senza.has('specchi')) specchianti([...new Set([M.oro, M.intaglio, M.oroC, M.intaglioC, M.oroV, M.oroR, M.rame, BAGNATO && M.lastre].filter(Boolean))]);
 // Tutti gli shader insieme e nello stato definitivo (sonde già presenti): il driver li compila in parallelo
 const bersaglio = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); aggiornaOmbra(new THREE.Vector3(), 60);
-await avanza(1.01, 'Accendo la luce del mattino');
+await avanza();
 perCompilare(true); renderer.setRenderTarget(bersaglio); await renderer.compileAsync(scena, camera); perCompilare(false); ambienteInterno(); perCompilare(true); renderer.setRenderTarget(bersaglio); await renderer.compileAsync(scena, camera); renderer.setRenderTarget(null); perCompilare(false);
 if (!parametri.has("nosonde")) sonde.avvia();
 
@@ -304,7 +304,7 @@ addEventListener('resize', () => { camera.aspect = LW() / LH(); camera.updatePro
 camera.position.set(150, 60, 110); orbita.target.set(14, 5, 3); VISTE.tempio();
 if (parametri.has('luogo')) { const l = LUOGHI.find(l => l.id === parametri.get('luogo')); if (l) apri(l); }
 if (parametri.has('fresca')) { const u = new URL(location.href); u.searchParams.delete('fresca'); history.replaceState(null, '', u); } // vedi index.html
-fotogramma(); setTimeout(riuscito, 6000); apriFlusso(); $('#carico').classList.add('via'); setTimeout(() => $('#carico').remove(), 900);
+fotogramma(); await disegnata(renderer.getContext()); setTimeout(riuscito, 6000); apriFlusso(); finita();
 window.app = { ritmo, partenza, scegliPartenza, acque, schiere, rifai, flusso: statoFlusso, arredi, persone, minuti, resa, sonde, suolo, camminata, rimbalzo, nubi, cielo, muri: () => muri, esciPiedi, THREE, composer, sole, scena, camera, orbita, renderer, VISTE, apri, racconta, RACCONTI, LUOGHI, impostaOra, spaccato, entraPiedi, tempio, citta, fotogramma, fineVolo() { if (volo) volo.t = .999; }, pronta() { esposizione = dentroReggia(camera.position) ? Math.min(espGiorno, 1.7) * 1.75 : Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17 ? Math.min(espGiorno, .95) * 1.05 : espGiorno; if (colore) colore.pronto = false; sala = +(Math.abs(camera.position.x) < 15.5 && Math.abs(camera.position.z) < 5 && camera.position.y > 2 && camera.position.y < 17); }, colore, fiammelle };
 // A immagine finita si muove solo il fumo: 30 disegni al secondo bastano e la scheda riposa. Ogni gesto risveglia subito.
 let sveglia = 0, disegnato = 0; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove', 'resize']) addEventListener(e, () => (sveglia = performance.now()), { passive: true, capture: true });

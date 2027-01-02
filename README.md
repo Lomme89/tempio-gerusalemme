@@ -16,7 +16,7 @@ Telefoni e tablet partono da soli in versione leggera (meno ombre ed effetti, `s
 - `src/ui.js`, `src/stile.css`: pianta, elenco, scheda, racconti e piantina a piedi
 - `src/suoni.js`, `src/audio/`: ambienti diurni e notturni e tocchi dei pulsanti generati con Sound. Partono al primo gesto. **Mostra → Suoni** salva la preferenza nel browser.
 - `src/acustica.js`: dentro il Tempio e i palazzi il suono di fuori entra da porte e finestre, ovattato e con la coda della sala
-- `scripts/attesa.mjs`: rigenera in `index.html` il rilievo a curve di livello della schermata di caricamento
+- `scripts/attesa.mjs`: fotografa la prima inquadratura per la schermata di caricamento; `scripts/attesa.py` ne fa i ritagli in `public/attesa` (da rifare se cambia la vista d'apertura). Passi e barra sono in `src/attesa.js`
 - `src/pianta.js`, `src/strade.js`: punti fissi della cartina e rete stradale (`node scripts/prova-strade.mjs [pianta.svg]` verifica che sia tutta collegata)
 - `src/abitato.js`, `src/piante.js`: case e vegetazione; modelli da `tools/blender/case.py` e `tools/blender/piante.py`
 - Con il server acceso: `scripts/prova-cammino.mjs` percorre a piedi tutte le vie, `scripts/costo.mjs` misura il costo in movimento

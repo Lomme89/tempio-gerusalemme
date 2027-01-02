@@ -181,3 +181,11 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - Vicino all'apertura passa quasi tutto; allontanandosi il livello scende, i toni alti spariscono (da 18 kHz a circa 1 kHz) e il suono si sposta dalla parte della porta.
 - Livello di fondo e durata della coda dalla formula di Sabine, T = 0,161·V/A [ricerca]: https://www.montana.edu/rmaher/eele217_fl19/lectures/lecture_12a.html . Gli assorbimenti medi (0,06 e 0,14) sono una scelta nostra; la coda si ferma a 2,6 s.
 - Coda: rumore che si spegne e si scurisce (Moorer), generato al momento, nessun file. Il riverbero è collegato solo dentro le sale.
+
+## Schermata di caricamento
+
+- **Attesa oltre i dieci secondi**: serve un avanzamento che cresce sempre, non un'animazione che gira, e si dice che cosa si sta facendo (Nielsen Norman Group, nngroup.com/articles/progress-indicators, letto solo nel riassunto di ricerca). Qui: cinque passi con nome, numero e una barra. La barra usa le durate dell'ultima visita sullo stesso apparecchio e non tocca mai la fine di un passo prima del tempo.
+- **Programma occupato**: barra e alba sono transizioni di `transform` e `opacity`, che il browser può portare avanti anche mentre il programma prepara la scena. Se è la scheda grafica a essere occupata, possono fermarsi lo stesso.
+- **Foto della scena al posto del disegno**: è la prima inquadratura vera. La camera tiene fisso l'angolo verticale, quindi un ritaglio centrato ad altezza piena coincide con il 3D fino a 2,4:1.
+- **Forme di schermo**: foglio nel posto della pianta sul computer, in basso sul telefono dritto, di lato sul telefono coricato.
+- **Fine vera**: si aspetta che la scheda grafica abbia finito il primo disegno (`fenceSync`), non solo che il programma l'abbia chiesto.
