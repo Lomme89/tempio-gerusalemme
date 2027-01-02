@@ -209,3 +209,8 @@ Modulo `src/reggia.js`, pianta in `src/reggia-pianta.js`, arredi in `tools/blend
 ## Capelli e barbe (tecnica)
 - Strisce a strati, dalla base alle ciocche sciolte: [80.lv](https://80.lv/articles/tips-tricks-on-hair-for-games/).
 - Bordi: [Golus, alpha to coverage](https://bgolus.medium.com/anti-aliased-alpha-test-the-esoteric-alpha-to-coverage-8b177335ae4f) (letta solo l'introduzione) e [Wyman e McGuire, Hashed Alpha Testing](https://research.nvidia.com/sites/default/files/pubs/2017-02_Hashed-Alpha-Testing/Wyman2017Hashed.pdf).
+
+## Campagna e boschi
+- WOL 1200003317 «Olivo»: pendii rocciosi a terrazze o fondovalle, oltre 6 m, foglioline grigioverdi. 1200000565 «Orzo»: seminato dopo le prime piogge, maturo in nisan, alto circa 1 m. 1200001552 «Foresta»: un tempo foreste estese (1Sa 22:5; 2Cr 27:4). 1200003318 «Monte degli Ulivi»: soprattutto olivi, con palme e mirti (Ne 8:15).
+- Fuori dal testo biblico: i pollini dell'età del Ferro nella zona di Giuda indicano macchia mediterranea (quercia, terebinto, pino d'Aleppo) e molti olivi ([Radiocarbon](https://resolve.cambridge.org/core/journals/radiocarbon/article/abs/vegetation-and-climate-changes-during-the-bronze-and-iron-ages-3600600-bce-in-the-southern-levant-based-on-palynological-records/BDE82D9216327EA34C71CF9F64FF3C46)).
+- Illustrativi: posizione e confini di campi, uliveti e boschi, la scelta dei versanti a nord per il bosco, le proporzioni fra le specie.

@@ -242,3 +242,14 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - Subito si salvano pagina e programma; il resto a scena aperta, due file alla volta. Su rete cellulare (se il browser lo dice) o con il risparmio dati si aspetta un tocco.
 - La versione nuova si prepara alla prima apertura dopo la pubblicazione e parte alla seguente, o toccando «Versione nuova pronta».
 - Provato con un server che imita GitHub Pages: prima apertura, copia interrotta e ripresa, server spento, aggiornamento. Mai provato su un telefono vero.
+
+## Verde: erba, alberi, boschi, campi (2/1/2027)
+- **Una sola mappa della campagna** (`src/campagna.js`): appezzamenti di circa 60 m con confini irregolari; pendenza, esposizione e distanza dalla città decidono fra cereali, uliveto, pascolo, macchia e bosco. La leggono semina, erba e colore del terreno, quindi da vicino e da lontano si vede la stessa campagna.
+- **Boschi cresciuti, non sparsi**: i semi cadono vicino alla madre, le chiome crescono e dove si toccano muore la pianta più debole, da [Deussen e altri, SIGGRAPH 1998](https://algorithmicbotany.org/papers/ecosys.sig98.html). Circa 15.000 semi per cinque generazioni; il conto si fa a ogni apertura (mezzo secondo su un computer).
+- **Alberi a rametti**: `tools/blender/foglio_foglie.py` disegna 16 rametti, `piante.py` li monta in ritagli di 4 triangoli. Un ulivo vicino passa da circa 18.000 a 5.500-8.600 triangoli ed è più folto. A media distanza il 40% dei ritagli, ingranditi: l'idea è di [Cook e altri, SIGGRAPH 2007](https://graphics.pixar.com/library/StochasticSimplification) (letto solo il riassunto, il sito non si apriva). Le riduzioni del foglio conservano la copertura, da [Castaño](https://ludicon.com/castano/blog/articles/computing-alpha-mipmaps/).
+- **Lontano**: oltre 230 m (90 m i cespugli) una sola veduta dell'impostor e due letture di texture invece di una quindicina (`LONTANO` in `src/impostori.js`).
+- **Erba** (`src/suolo.js`): fili curvi entro 11 m, poi triangoli singoli, meno e più larghi; spariscono uno per uno, non tutti insieme ([Jahrmann e Wimmer, I3D 2017](https://www.cg.tuwien.ac.at/research/publications/2017/JAHRMANN-2017-RRTG/)). La tinta alla radice è la stessa funzione del terreno (`PRATERIA`). Cereali in file, con spighe.
+- **Ombra a reticolo**: col sole radente i pendii si facevano ombra da soli; margine più ampio per terreno ed erba (`ombraRadente`).
+- **Rifare le vedute**: `CHROMIUM=/percorso/chromium node scripts/impostori.mjs - piante`, col server su 5190 e `ktx` nel percorso.
+- **Triangoli** (leggera, 640x420): prato, piante da 702.000 a 312.000, erba da 541.000 a 512.000; collina, piante da 43.000 a 33.000, erba da 179.000 a 118.000. Tempi da rimisurare su una scheda vera.
+- Da leggere: [Bruneton e Neyret, foreste in tempo reale (2012)](https://inria.hal.science/hal-00650120), per la luce sui boschi lontani.
