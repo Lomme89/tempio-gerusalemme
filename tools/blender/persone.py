@@ -423,14 +423,15 @@ def tuft(nome, finale, f, L=.02):
     o = ogg('pelo', vs, fs); vi = np.empty(len(o.data.loops), int); o.data.loops.foreach_get('vertex_index', vi); uv = np.array(uv); rb = np.concatenate([np.full(G.shape[0] * G.shape[1], b) for G, _, b in pezzi]); U_ = np.empty_like(uv)
     for q, m in (('ciocche', ~rb), ('barba', rb)): U_[m] = np.array(nel(q, [uv[m]])[0])
     o.data.uv_layers.new(name='UVMap').data.foreach_set('uv', U_[vi].ravel()); colora(o, np.array(cs)); o.data.normals_split_custom_set_from_vertices([tuple(q) for q in nn]); print('  Tuftwork:', len(pezzi), 'strisce,', len(fs) * 2, 'triangoli'); return o, np.array(dove)
-# Espressioni, separate dai lineamenti: unità dei muscoli di MPFB, mai uguali a destra e a sinistra. Con ESPR=1 si calcolano solo queste, sullo stesso corpo in posa (scripts/espressioni.mjs le unisce)
-ESPR = dict(sorride={'mouth-corner-puller': 1., 'mouth-elevation': .12, 'eye-left-slit': .62, 'eye-right-slit': .48, 'eyebrows-left-down': .10}, parla={'mouth-open': .42, 'mouth-part-later': .30, 'eyebrows-left-up': .42, 'eyebrows-right-up': .30}, fronte={'eyebrows-left-inner-up': .95, 'eyebrows-right-inner-up': .75, 'mouth-depression': .15}, palpebre={'eye-left-closure': .60, 'eye-right-closure': .60})
+# Espressioni, separate dai lineamenti: unità dei muscoli di MPFB, simmetriche: le asimmetrie ci sono già nei lineamenti, sommarne altre dà un ghigno. Con ESPR=1 si calcolano solo queste, sullo stesso corpo in posa (scripts/espressioni.mjs le unisce)
+ESPR = dict(sorride={'mouth-corner-puller': 1., 'eye-left-slit': .45, 'eye-right-slit': .45}, parla={'mouth-open': .42, 'eyebrows-left-up': .25, 'eyebrows-right-up': .25}, fronte={'eyebrows-left-inner-up': .85, 'eyebrows-right-inner-up': .85}, palpebre={'eye-left-closure': .60, 'eye-right-closure': .60})
 def espressioni(b, p, v0):
     _, TS, _ = U.servizi(); rad = os.path.dirname(os.path.dirname(TS.target_full_path('nose-hump-incr'))); cauc = 1 - p['afr'] - p['asi']; out = {}
     for n, d in ESPR.items():
         nuove = []
         for q, w in d.items():
             for z, m in (('caucasian', cauc), ('african', p['afr']), ('asian', p['asi'])): TS.load_target(b, os.path.join(rad, 'expression', 'units', z, q + '.target.gz'), weight=w * m, name='x_' + z[:2] + q); nuove.append(b.data.shape_keys.key_blocks[-1])
+        if n == 'sorride' and 'cheek-2-l' in p.get('a', {}): TS.load_target(b, os.path.join(rad, 'asym', 'asym-cheek-2-l.target.gz'), weight=.8, name='x_guancia'); nuove.append(b.data.shape_keys.key_blocks[-1]) # donna_b sta sempre sotto zero (QUIETE in src/persone.js): così la guancia sporgente rientra
         out[n] = valuta(b)[1] - v0
         for q in nuove: q.value = 0
     return out

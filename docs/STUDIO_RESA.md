@@ -213,7 +213,8 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 ## Volti più vivi
 - **Che cosa fa sembrare vivo un volto fermo:** soprattutto gli occhi, poi la bocca (Looser e Wheatley 2010 [ricerca, solo riassunto]); un volto con un'espressione più di uno neutro (Bowling e Banissy 2017 [ricerca, solo riassunto]).
 - **Sguardo** (`animo` in `persone.js`): chi ha qualcuno davanti entro 3,4 m lo guarda negli occhi, chi lavora guarda le mani. Il bulbo gira nello shader, i due occhi convergono, le palpebre seguono.
-- **Espressioni** (`ESPR` in `tools/blender/persone.py`, unite da `espressioni.py`, file `.espr`): sorriso con gli occhi (AU12 + AU6), chi parla, sopracciglia, palpebre; asimmetriche. Labbra solo dischiuse: il modello non ha denti né lingua.
+- **Espressioni** (`ESPR` in `tools/blender/persone.py`, unite da `espressioni.py`, file `.espr`): sorriso con gli occhi (AU12 + AU6), chi parla, sopracciglia, palpebre. Labbra solo dischiuse: il modello non ha denti né lingua.
+- **Errore da non rifare:** la prima versione aveva espressioni forti e asimmetriche, sommate a quelle già nei modelli e alla variazione dei lineamenti: ghigni e occhiate oblique. Ora sono simmetriche e deboli, lo sguardo laterale si ferma a 0,20 rad, chi ha già il sorriso nel modello parte più basso (`QUIETE`), i lineamenti variano il 40% in meno. Controllare sempre molti volti insieme, partendo dai casi estremi, non pochi ritratti.
 - **Occhi:** bianco rosato verso gli angoli, ombra della palpebra, bordo scuro dell'iride, punto di luce più piccolo.
 - **Pelle:** fronte più gialla, guance, naso e orecchie più rossi, mento più freddo (zone dei ritrattisti; Gurney avverte di non prenderle per regola [ricerca, solo riassunto]). Valori a occhio.
 - Per rifarle: `ESPR=1` con `persone.py`, poi `espressioni.py` con i vertici `pelle` letti dal sito.

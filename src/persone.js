@@ -109,8 +109,8 @@ function segui(pelo, cute) {
 function tinte(geo, [a, b], avanti, dir) {
   const P = geo.attributes.position, C = geo.attributes.color, N = new Float32Array(P.count * 4), lato = b.clone().sub(a), e = lato.length() / 2, x = lato.normalize(), y = new THREE.Vector3().crossVectors(avanti, x).normalize(), z = new THREE.Vector3().crossVectors(x, y), m = a.clone().lerp(b, .5), v = new THREE.Vector3(), g = (u, w, r) => Math.exp(-(u * u + w * w) / (r * r));
   for (let i = 0; i < P.count; i++) { const t = C.getW(i), c = [C.getX(i), C.getY(i), C.getZ(i)]; if (t > .1) { v.fromBufferAttribute(P, i).sub(m); const X = Math.abs(v.dot(x)) / e, Y = v.dot(y) / e, Z = v.dot(z) / e; if (Math.hypot(X, Y, Z) < 5.5) {
-      const f = Z > -1.2 ? 1 : 0, gu = g(X - 1.45, Y + 1.25, .75) * f, na = g(X, Y + 1.35, .5) * (Z > 0 ? 1 : 0), fr = Math.min(1, Math.max(0, (Y - .7) / .7)) * f, oc = g(X - 1, Y + .12, .62) * f, me = Math.min(1, Math.max(0, (-Y - 2.7) / .8)) * f, or = t < .75 ? 1 : 0, ro = Math.min(1, gu + na * 1.1 + or * .9);
-      c[0] *= 1 + .05 * ro + .02 * fr - .06 * oc - .04 * me; c[1] *= 1 - .09 * ro + .01 * fr - .10 * oc; c[2] *= 1 - .10 * ro - .07 * fr - .06 * oc + .03 * me; dir[i * 3] = Math.min(1, g(X / 1.9, (Y + 2.3) / .75, .55) * f + na * .55 + fr * .25); } } N.set([...c, t], i * 4); }
+      const f = Z > -1.2 ? 1 : 0, gu = g(X - 1.45, Y + 1.25, .75) * f, na = g(X, Y + 1.35, .5) * (Z > 0 ? 1 : 0), fr = Math.min(1, Math.max(0, (Y - .7) / .7)) * f, oc = g(X - 1, Y + .12, .62) * f, me = Math.min(1, Math.max(0, (-Y - 2.7) / .8)) * f, or = t < .75 ? 1 : 0, ro = Math.min(1, gu + na * 1.1 + or * .9) * .6;
+      c[0] *= 1 + .05 * ro + .02 * fr - .03 * oc - .04 * me; c[1] *= 1 - .09 * ro + .01 * fr - .05 * oc; c[2] *= 1 - .10 * ro - .07 * fr - .03 * oc + .03 * me; dir[i * 3] = Math.min(1, g(X / 1.9, (Y + 2.3) / .75, .55) * f + na * .55 + fr * .25); } } N.set([...c, t], i * 4); }
   geo.setAttribute('color', new THREE.BufferAttribute(N, 4));
 }
 // Espressioni (tools/blender/espressioni.py): si aggiungono alle cinque variazioni dei lineamenti, con le loro normali, così la guancia sollevata prende luce
@@ -123,16 +123,18 @@ function espressioni(geo, b) {
   for (let e = 0; e < 4; e++) { const s = d.getFloat32(4 + e * 4, true) / 127, D = new Float32Array(K * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) D[ix[i] * 3 + k] = q[i * 12 + e * 3 + k] * s; const p = base.map((v, i) => v + D[i]), n1 = normali(p), dn = new Float32Array(K * 3); for (let i = 0; i < n; i++) { const a = ix[i], c = sal[a]; for (let k = 0; k < 3; k++) dn[a * 3 + k] = n1[c * 3 + k] - n0[c * 3 + k]; } M.push(corto(D)); MN.push(corto(dn)); }
   geo.morphAttributes.normal = MN;
 }
+const QUIETE = { donna_b: -.34, bambina: -.30, donna_a: -.16, anziano: -.12, donna_c: -.08, macinatrice: -.52, tessitrice: -.16 };
 /** Chi parla ha le labbra appena dischiuse: il modello non ha denti né lingua. Dove guarda e che faccia fa ciascuno, una volta per tutte: chi ha qualcuno davanti lo guarda negli occhi (uno parla, gli altri ascoltano), chi lavora guarda le mani, gli altri un punto qualunque. */
 function animo(l, occhi) {
   const r = (() => { let s = 4711; return () => (s = (s * 16807) % 2147483647) / 2147483647; })(), O = new THREE.Vector3(), Z = new THREE.Vector3(), D = new THREE.Vector3(), chi = l.map(p => { const o = occhi[p.t]; return o && { p, o: O.copy(o.o).applyMatrix4(p.m).clone(), f: Z.copy(o.f).transformDirection(p.m).clone() }; }).filter(Boolean), parla = new Set(), lim = THREE.MathUtils.clamp;
   for (const a of chi) { const { p, o, f } = a, bimbo = /bamb/.test(p.t), lavora = ['macinatrice', 'tessitrice', 'vasaio'].includes(p.t), giro = Math.atan2(f.x, f.z), alza = Math.asin(lim(f.y, -1, 1)); let c = null, m = 3.4;
     if (!lavora) for (const b of chi) { if (b === a) continue; D.copy(b.o).sub(o); const d = D.length(), g = Math.atan2(Math.sin(Math.atan2(D.x, D.z) - giro), Math.cos(Math.atan2(D.x, D.z) - giro)); if (d < m && d > .4 && Math.abs(g) < 1.05) { m = d; c = { b, g, su: Math.asin(lim(D.y / d, -1, 1)) - alza }; } }
     let g, su, v; if (c) { g = c.g; su = c.su; v = .032 / m; } else if (lavora) { g = (r() - .5) * .16; su = -.16 - r() * .1; v = .045; } else { g = (r() + r() - 1) * .42; su = -.05 + (r() - .5) * .16; v = .004; }
-    g = lim(g, -.40, .40); su = lim(su, -.30, .22); p.mira = [g, su, v]; p.con = c?.b.p;
-    let sor = r() * .28, par = 0, fro = (r() - .55) * .7, pal = .02 + r() * .17; if (c && !parla.has(c.b.p) && r() < .6) { parla.add(p); par = .13 + r() * .13; sor += r() * .3; } else if (c) { sor += r() * .55; fro += r() * .35; }
-    if (bimbo) { sor = sor * .3 + r() * .14; par *= .6; fro = r() * .5; pal -= .05; } if (lavora) { fro = -.35 - r() * .35; sor *= .5; pal += .05; } if (p.t === 'guardia') { sor *= .15; par *= .5; fro = -.45 * r() - .15; } if (/^sac/.test(p.t)) sor *= .6; if (/anziano|donna_c|seduto/.test(p.t)) pal += .06;
-    p.espr = [Math.min(sor, /donna_b/.test(p.t) ? .3 : .55), par, fro, lim(pal - su * 1.5, -.25, .95)]; } // la palpebra segue lo sguardo in basso e in alto
+    g = lim(g * .7, -.20, .20); su = lim(su * .8, -.24, .14); p.mira = [g, su, v]; p.con = c?.b.p; // oltre, resta troppo bianco e lo sguardo diventa obliquo
+    // Poco di tutto: quasi calmi. Chi ha già il sorriso nel modello parte più basso; chi sorride non abbassa mai le sopracciglia (insieme fanno un ghigno)
+    let sor = (QUIETE[p.t] ?? 0) + r() * .12, par = 0, fro = (/donna_a|tess|anziano/.test(p.t) ? .28 : 0) + r() * .22, pal = .03 + r() * .14; if (c && !parla.has(c.b.p) && r() < .6) { parla.add(p); par = .07 + r() * .07; } else if (c) { sor += r() * .10; fro += r() * .12; }
+    if (lavora || p.t === 'guardia') { fro = /macin|tess/.test(p.t) ? .42 + r() * .15 : -.04 - r() * .12; sor = Math.min(sor, 0); par = 0; } // a capo chino le sopracciglia sembrano già più basse
+    p.espr = [sor, par, fro, lim(pal - su * 1.3, 0, .6)]; } // la palpebra segue lo sguardo in basso e in alto
 }
 // Occhi: per ogni punto la direzione dal centro del bulbo e l'asse dello sguardo; pelle.js ne ricava la cornea
 function sguardo(geo) {
@@ -148,7 +150,7 @@ function sguardo(geo) {
   geo.setAttribute('occhio', new THREE.BufferAttribute(dir, 3)); geo.setAttribute('asse', new THREE.BufferAttribute(asse, 3)); geo.userData.assi = assi;
 }
 function elenco(vie, piazze, cortili, pascoli) {
-  const l = [], gente = (t, x, z, r) => { const y = x > G.x0 && x < G.x1 && z > G.z0 && z < G.z1 ? YG + .1 : quota(x, z) + .14, s = /bamb/.test(t) ? .86 + rnd() * .2 : .95 + rnd() * .09; l.push({ t, x, y, z, r, s, tun: new THREE.Color(rnd() < .55 ? scegli(LINO) : scegli(LANA)), man: new THREE.Color(scegli(LANA)), riga: rnd() < .45 ? [...new THREE.Color(scegli(RIGHE)).toArray(), 5 + rnd() * 9] : [0, 0, 0, 0], rigaT: rnd() < .15 ? [...new THREE.Color(scegli(RIGHE)).toArray(), 6 + rnd() * 6] : [0, 0, 0, 0], v: Array.from({ length: 5 }, () => rnd() * 1.5 - .6), k: .82 + rnd() * .3 }); };
+  const l = [], gente = (t, x, z, r) => { const y = x > G.x0 && x < G.x1 && z > G.z0 && z < G.z1 ? YG + .1 : quota(x, z) + .14, s = /bamb/.test(t) ? .86 + rnd() * .2 : .95 + rnd() * .09; l.push({ t, x, y, z, r, s, tun: new THREE.Color(rnd() < .55 ? scegli(LINO) : scegli(LANA)), man: new THREE.Color(scegli(LANA)), riga: rnd() < .45 ? [...new THREE.Color(scegli(RIGHE)).toArray(), 5 + rnd() * 9] : [0, 0, 0, 0], rigaT: rnd() < .15 ? [...new THREE.Color(scegli(RIGHE)).toArray(), 6 + rnd() * 6] : [0, 0, 0, 0], v: Array.from({ length: 5 }, () => (rnd() * 1.5 - .6) * .6).map((v, i) => i === 1 && /donna_b|macin|bamb/.test(t) ? Math.min(v, t === 'donna_b' || t === 'macinatrice' ? -.15 : .1) : i === 3 && /donna_b|macin/.test(t) ? .75 + v * .3 : v), k: .82 + rnd() * .3 }); };
   const sac = [[62, 20, 2], [64, 22, -1], [76, -22, .5], [20, 56, 3], [118, 12, -1.6], [119, 15, -1.9], [140, -30, 1], [143, -28, -2], [150, 40, 2.4], [70, -48, .8], [96.6, 34, Math.PI], [80, 30, 1.2], [58, 44, 2.2], [40, 38, 0], [112, 30, -2.4], [96, 58, Math.PI], [132, 0, -Math.PI / 2], [96, 12, Math.PI], [120, -8, -1.7]];
   for (const [t, x, z, r, y] of CORTE) { gente(t, x, z, r); if (y !== undefined) l.at(-1).y = y; } // guardie e servitori dei palazzi
   sac.forEach(([x, z, r], i) => { gente(i % 3 ? 'sacerdote_1' : 'sacerdote_2', x * C, z * C, r); const p = l.at(-1); p.y = (x > 129 && x < 135 && Math.abs(z) < 3 ? 3 : suoloTempio(x, z)) * C; p.tun.set(0xe9e3d6); p.riga = p.rigaT = [0, 0, 0, 0]; });
