@@ -16,6 +16,7 @@ import { conMasse } from './orizzonti.js';
 import { LEGGERO, riuscito, senza, sorveglia, stretto } from './mezzo.js';
 import { avanza, disegnata, finita, guasta } from './attesa.js';
 import { cieloConNubi, creaNubi } from './nubi.js';
+import { arriva, creaAria } from './aria.js';
 import { creaSuolo } from './suolo.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -67,7 +68,7 @@ const orbita = new OrbitControls(camera, renderer.domElement);
 Object.assign(orbita, { enableDamping: true, dampingFactor: .08, maxPolarAngle: 1.53, minDistance: 3, maxDistance: 2200, zoomToCursor: true });
 
 // ---- Luce: sole alla latitudine di Gerusalemme (31,8° N), giornata di autunno (inaugurazione nel mese di etanim)
-const cielo = new Sky(); cielo.material.fragmentShader = cielo.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'texColor = mix( texColor, vec3( dot( texColor, vec3( .3, .5, .2 ) ) ) * vec3( 1.03, 1., .95 ), grigio ); gl_FragColor = vec4( min( texColor * .40, vec3( 40. ) ), 1.0 );').replace('uniform float showSunDisc;', 'uniform float showSunDisc, grigio;'); cielo.material.uniforms.grigio = { value: 0 }; const nubi = creaNubi(renderer, { leggero }); cieloConNubi(cielo.material, nubi.uniforms); cieloNotturno(cielo.material); const stelle = await creaStelle(); scena.add(stelle); // rapporto cielo/sole realistico
+const cielo = new Sky(); cielo.material.fragmentShader = cielo.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'texColor = mix( texColor, vec3( dot( texColor, vec3( .3, .5, .2 ) ) ) * vec3( 1.03, 1., .95 ), grigio ); gl_FragColor = vec4( min( texColor * .40, vec3( 40. ) ), 1.0 );').replace('uniform float showSunDisc;', 'uniform float showSunDisc, grigio;'); cielo.material.uniforms.grigio = { value: 0 }; const nubi = creaNubi(renderer, { leggero }); cieloConNubi(cielo.material, nubi.uniforms); const aria = creaAria(renderer); cieloNotturno(cielo.material, aria.cielo.texture); const stelle = await creaStelle(nubi.uniforms); scena.add(stelle); // rapporto cielo/sole realistico
  cielo.scale.setScalar(8000); scena.add(cielo);
 Object.entries({ rayleigh: 1.1, mieCoefficient: .0045, mieDirectionalG: .8, cloudCoverage: .27, cloudDensity: .5 }).forEach(([k, v]) => (cielo.material.uniforms[k].value = v));
 const sole = new THREE.DirectionalLight(0xffffff, 4);
@@ -86,19 +87,31 @@ const scenaAria = new THREE.Scene(), cuboAria = new THREE.WebGLCubeRenderTarget(
 const scenaEnv = new THREE.Scene(), terraEnv = new THREE.Mesh(new THREE.CircleGeometry(8000, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial()); terraEnv.position.y = -30; scenaEnv.add(cielo.clone(), terraEnv);
 const pmrem = new THREE.PMREMGenerator(renderer), dirSole = new THREE.Vector3(); let envCielo, ombraVecchia = '', espGiorno = 1, buio = 0, resa = null, luceOra = [1, 0], fumo, sonde, rimbalzo, ferma = 0; const soleBase = new THREE.Vector3();
 const LUNA = 1;
+// Forza del cielo col sole basso: l'occhio si abitua al buio, quindi cala molto meno del vero. [altezza del sole in gradi, forza]
+const FORZA = [[-14, 0], [-10, 5], [-7, 7], [-5, 5.5], [-3.4, 3.8], [-2, 2.3], [0, 1.2], [4, .5], [10, .3], [90, .27]];
+/** Alba, tramonto, crepuscolo: cielo dal modello dell'aria, dischi e luce sulle nuvole coi colori che l'aria lascia passare. La sera c'è più polvere che al mattino. */
+function ariaOra(h, alt, dSole, luna, U, diNotte) {
+  const ss = THREE.MathUtils.smoothstep, g = alt * 180 / Math.PI, polvere = h < 12 ? .7 : 1.5, i = Math.max(1, FORZA.findIndex(v => v[0] >= g)), a = FORZA[i - 1], b = FORZA[i], k = THREE.MathUtils.clamp((g - a[0]) / (b[0] - a[0]), 0, 1), forza = a[1] + (b[1] - a[1]) * k, peso = 1 - ss(alt, .14, .33);
+  U.ariaK.value.set(forza, peso); if (peso > 0 && forza > 0) aria.calcola(dSole.y, polvere);
+  const basso = diNotte ? luna.y : dSole.y, aTerra = arriva(dSole.y, .6, polvere), allaLuna = arriva(luna.y, .6, polvere); U.discoCol.value.fromArray(aTerra).multiplyScalar(44); U.lunaCol.value.fromArray(allaLuna.map(v => v ** .6)).multiplyScalar(.5 + 1.1 * U.chiaroLuna.value); U.schiaccia.value = 1 - .17 * Math.exp(-Math.max(0, basso) * 22);
+  if (diNotte) return { luce: new THREE.Vector3(.60, .74, 1).multiply(U.lunaCol.value).multiplyScalar(1.5 * U.chiaroLuna.value), strati: [1, 1, 1] };
+  const [c, p, v] = [2, 4.3, 8.2].map(q => arriva(dSole.y, q, polvere)), luce = new THREE.Vector3().fromArray(v).lerp(new THREE.Vector3().fromArray(p), .45).multiplyScalar(4.4 * forza / .27), rif = Math.max(1e-5, v[0] * .55 + p[0] * .45);
+  const giorno = new THREE.Vector3().setFromColor(sole.color).multiplyScalar(sole.intensity); return { luce: giorno.lerp(luce, peso), strati: [c, p, v].map(q => 1 + (Math.min(1.3, q[0] / rif) - 1) * peso) };
+}
 function impostaOra(h) {
   const { H, alt, sole: dSole, luna, notte, crep } = astri(h), U = cielo.material.uniforms, diNotte = alt < -.05;
   dirSole.copy(diNotte ? luna : dSole); // di notte la stessa luce fa da luna piena
   const basso = 1 - THREE.MathUtils.smoothstep(alt, .02, .55), giorno = THREE.MathUtils.smoothstep(alt, -.04, .12);
-  sole.color.setRGB(1, .955 - .25 * basso, .87 - .46 * basso); sole.intensity = 8.5 * giorno * (1 - .35 * basso);
-  if (diNotte) { sole.color.setRGB(.60, .76, 1); sole.intensity = LUNA * THREE.MathUtils.smoothstep(-alt, .05, .3); } buio = notte; NOTTE.notte.value = notte; NOTTE.soglia.value = notte * (h > 12 ? .72 - .09 * Math.max(0, h - 19.5) : .22 + .1 * Math.max(0, h - 4.5)); stelle.ora(H, 5 * notte);
-  U.crep.value = crep; U.tramonto.value = THREE.MathUtils.smoothstep(-alt, -.045, .03) * (1 - THREE.MathUtils.smoothstep(-alt, .03, .24)); U.luna.value.copy(luna); U.chiaroLuna.value = THREE.MathUtils.smoothstep(-alt, -.02, .2); U.cloudCoverage.value = .27 * (1 - THREE.MathUtils.smoothstep(-alt, -.03, .12)); fumo && (fumo.fuoco.value = .5 * notte);
+  { const r = 1 - THREE.MathUtils.smoothstep(alt, -.02, .13); sole.color.setRGB(1, .955 - .25 * basso - .12 * r, .87 - .46 * basso - .13 * r); } sole.intensity = 8.5 * giorno * (1 - .35 * basso);
+  const luceNubi = ariaOra(h, alt, dSole, luna, U, diNotte);
+  if (diNotte) { sole.color.setRGB(.60, .76, 1); sole.intensity = LUNA * THREE.MathUtils.smoothstep(-alt, .05, .3); } buio = notte; NOTTE.notte.value = notte; NOTTE.soglia.value = notte * (h > 12 ? .72 - .09 * Math.max(0, h - 19.5) : .22 + .1 * Math.max(0, h - 4.5)); stelle.ora(H, 5 * notte, luna);
+  U.crep.value = crep; U.luna.value.copy(luna); U.chiaroLuna.value = THREE.MathUtils.smoothstep(-alt, -.02, .2); U.cloudCoverage.value = .27 * (1 - THREE.MathUtils.smoothstep(-alt, -.03, .12)); fumo && (fumo.fuoco.value = .5 * notte);
   cielo.material.uniforms.sunPosition.value.copy(dSole).setY(Math.max(dSole.y, -.028)); cielo.material.uniforms.rayleigh.value = 1.1 + 1.3 * basso;
   luceOra = [giorno, basso]; espGiorno = .66 + 1.3 * (1 - giorno) + .25 * basso;
   terraEnv.material.color.setRGB(.33, .27, .19).multiply(sole.color).multiplyScalar(sole.intensity * Math.max(0, Math.sin(alt)) / Math.PI + .002 + .058 * crep);
   { const u = cielo.material.uniforms, nubi = u.cloudCoverage.value; u.showSunDisc.value = 0; u.cloudCoverage.value = 0; u.grigio.value = .12; occhioAria.update(renderer, scenaAria); u.cloudCoverage.value = nubi; valle = h < 12 ? THREE.MathUtils.smoothstep(basso, .15, .9) * giorno : 0; if (resa) resa.mix.uniforms.valle.value = valle; }
   cielo.material.uniforms.showSunDisc.value = 0; cielo.material.uniforms.grigio.value = .45; envCielo?.dispose(); envCielo = pmrem.fromScene(scenaEnv, 0, .1, 9000); cielo.material.uniforms.showSunDisc.value = 1; cielo.material.uniforms.grigio.value = 0;
-  scena.environment = envCielo.texture; scena.environmentIntensity = 1; fumo?.luce.copy(sole.color).multiplyScalar(sole.intensity * .13).addScalar(.005 + .055 * crep); sonde?.avvia(); rimbalzo?.avvia(terraEnv.material.color, sole); nubi.avvia(sole, dirSole, diNotte ? 0 : U.cloudCoverage.value / .27); ferma = 0; lontanaVecchia = performance.now();
+  scena.environment = envCielo.texture; scena.environmentIntensity = 1 + .9 * THREE.MathUtils.smoothstep(-alt, -.03, .05) * (1 - THREE.MathUtils.smoothstep(-alt, .16, .3)); fumo?.luce.copy(sole.color).multiplyScalar(sole.intensity * .13).addScalar(.005 + .055 * crep); sonde?.avvia(); rimbalzo?.avvia(terraEnv.material.color, sole); nubi.avvia(luceNubi.luce, luceNubi.strati, dirSole, 1, h); ferma = 0; lontanaVecchia = performance.now();
   if (resa) resa.luci.value = notte; $('#barra').style.setProperty('--p', ((h - 5) / 18.95).toFixed(4)); $('#ora-testo').textContent = `${Math.floor(h) % 24}:${String(Math.floor((h % 1) * 60 / 5) * 5).padStart(2, '0')}`; ombraVecchia = '';
 }
 // Una sola mappa d'ombra che segue lo sguardo: fitta da vicino, ampia da lontano

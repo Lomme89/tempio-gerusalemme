@@ -202,3 +202,10 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - **Forme**: angoli di 10 px sui comandi, 20 px su fogli e scena, pillole per ora e versetti. La preferenza per le forme curve è documentata su oggetti e linee (Bar e Neta 2006; Palumbo 2017) [ricerca, solo riassunto], non sulle interfacce: qui è soprattutto gusto.
 - **Icone**: sempre con la scritta accanto, perché poche sono davvero universali (Nielsen Norman Group, nngroup.com/articles/icon-usability) [ricerca, solo riassunto]. Lucide, licenza ISC in `docs/licenze/lucide.txt`; Tempio, città, casa con scala esterna e Monte degli Ulivi sono disegnate qui, con i tetti piani.
 - **Altre finiture**: elenco e testi sfumano dove continuano, i fogli salgono dalla barra, i tasti cedono un po' sotto il dito. Con "riduci movimento" niente animazioni.
+
+## Nuvole, alba, tramonto, luna
+- **Mappa del tempo** (Schneider, Nubis, SIGGRAPH 2015-2022 [ricerca, solo riassunto]): l'altezza delle nuvole si calcola una volta per ora in una mappa 1024x1024, poi ogni passo del raggio la legge.
+- **Tre strati**: cumuli a volume (in file lungo il vento, con batuffoli piccoli fra i grandi), pecorelle a 4,3 km, cirri a 8,2 km. Quantità diversa per ogni ora (`GIORNATA` in `nubi.js`): è una scelta verosimile, non un dato per Gerusalemme, che non ho trovato.
+- **Aria vera** (Hillaire, EGSR 2020 [ricerca, solo riassunto]; coefficienti dal metodo): sotto i 19° di sole subentra al cielo di three, sotto gli 8° lo sostituisce. Ne escono da soli arco rosso, ombra della terra e fascia rosa opposta, e nuvole alte ancora accese quando a terra il sole è già sceso.
+- **Aggiustamenti a occhio**: forza del cielo al calare del sole (`FORZA`, per l'adattamento dell'occhio), riporto al blu del crepuscolo, polvere 0,7 al mattino e 1,5 la sera.
+- **Luna**: piena piatta, senza bordo scuro; mari e crateri chiari alle loro coordinate (a memoria, non riverificate), nord verso la stella polare; arancio e schiacciata all'orizzonte. Disco di un terzo più grande del vero; sole circa il doppio del vero.
