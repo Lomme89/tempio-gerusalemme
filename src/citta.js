@@ -1,4 +1,5 @@
 // Blockout della città: mura, porte, palazzi, case, acqua, vegetazione. Misure in metri.
+import { segnaPiedi, pietreCadute } from './piede.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -6,6 +7,8 @@ import { Costruttore, uvMondo } from './costruttore.js';
 import { M } from './materiali.js';
 import { quota, spiana, TERRAZZE_Y as T } from './terreno.js';
 import { istanze, modello } from './tempio.js';
+import { creaSiti, terreSiti, aValle } from './siti.js';
+import { Cinta } from './cinta.js';
 import { creaAbitato } from './abitato.js';
 import { terreScale, creaScale } from './scalinate.js';
 import { creaReggia } from './reggia.js';
@@ -13,38 +16,11 @@ import { SALOMONE as SA } from './reggia-pianta.js';
 import { semina, creaPiante } from './piante.js';
 import { suStrada } from './strade.js';
 import { terreVasche, terreCanale } from './acque.js';
-import { PORTE, mura, interno, piazze, segDist, distLinea, inPoligono, inAcqua, tracciaCanale, canale, vasche } from './pianta.js';
+import { PORTE, mura, interno, piazze, segDist, distLinea, inPoligono, inAcqua, neiSiti, SITI, tracciaCanale, canale, vasche } from './pianta.js';
 export { PORTE, inPoligono };
-import { CUBITO as C, daCartina, GRANDE_CORTILE as G, SCALINATA as S, Y_GRANDE_CORTILE as YG } from './geo.js';
+import { CUBITO as C, daCartina, GRANDE_CORTILE as G, TERRAZZE, SCALINATA as S, Y_GRANDE_CORTILE as YG } from './geo.js';
 
 let seme = 7; const rnd = () => (seme = (seme * 16807) % 2147483647) / 2147483647;
-function cinta(c, linea, chiusa, porte, h = 9, sp = 4) {
-  const n = linea.length, merli = [];
-  let passo = 0;
-  for (let i = chiusa ? 0 : 1; i < n; i++) {
-    const a = linea[(i || n) - 1], b = linea[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.round(L / 7)), ry = -Math.atan2(b[1] - a[1], b[0] - a[0]);
-    for (let j = 0; j < k; j++) {
-      const t = (j + .5) / k, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, l = L / k;
-      if (porte.some(p => Math.hypot(p[0] - x, p[1] - z) < 5.5)) continue;
-      const q = [-.5, 0, .5].map(s => quota(x + (b[0] - a[0]) / k * s, z + (b[1] - a[1]) / k * s)), y1 = Math.max(...q) + h, y0 = Math.min(...q) - 5;
-      c.add('mura', new THREE.BoxGeometry(l + 1.2, y1 - y0, sp), x, (y0 + y1) / 2, z, ry);
-      for (let m = 0; m < 3; m++) for (const s of [-1, 1]) { const o = (m - 1) * l / 3; merli.push(new THREE.Matrix4().makeRotationY(ry).setPosition(x + Math.cos(ry) * o + Math.sin(ry) * s * (sp / 2 - .3), y1 + .55, z - Math.sin(ry) * o + Math.cos(ry) * s * (sp / 2 - .3))); }
-      if (++passo % 7 === 0) { const f = 6.6; c.add('mura', new THREE.BoxGeometry(f, y1 - y0 + 3, f + 1), x, (y0 + y1 + 3) / 2, z, ry).add('mura', new THREE.BoxGeometry(f + .5, .6, f + 1.5), x, y1 + 2.6, z, ry); }
-    }
-  }
-  for (const p of porte) { // due torri, architrave e battenti
-    let best = 1e9, dir = 0; for (let i = chiusa ? 0 : 1; i < n; i++) { const a = linea[(i || n) - 1], b = linea[i], d = segDist(p, a, b); if (d < best) { best = d; dir = -Math.atan2(b[1] - a[1], b[0] - a[0]); } }
-    const y = quota(...p), cx = Math.cos(dir), sz = -Math.sin(dir);
-    for (const s of [-1, 1]) c.add('mura', new THREE.BoxGeometry(6, 20, 9), p[0] + cx * s * 5.2, y + 3, p[1] + sz * s * 5.2, dir).add('mura', new THREE.BoxGeometry(6.6, .8, 9.6), p[0] + cx * s * 5.2, y + 12.6, p[1] + sz * s * 5.2, dir);
-    c.add('mura', new THREE.BoxGeometry(5, 5, 6), p[0], y + 8.6, p[1], dir).add('cedro', new THREE.BoxGeometry(4.6, .6, 6.3), p[0], y + 5.9, p[1], dir);
-    const dentro = inPoligono([p[0] - sz * 8, p[1] + cx * 8], linea) ? 1 : -1;
-    for (const s of [-1, 1]) { // battenti a tavole verticali, traverse e bandelle di ferro (1Cr 22:3), aperti verso l'interno
-      const nx = -sz * dentro, nz = cx * dentro, X = p[0] + cx * s * 2.25 + nx * 4.6, Z = p[1] + sz * s * 2.25 + nz * 4.6, r = Math.atan2(-(nz * .95 + sz * s * .3), nx * .95 + cx * s * .3), pz = (m, w, h, d, x, yy, z) => c.add(m, new THREE.BoxGeometry(w, h, d).translate(x, yy, z), X, y, Z, r);
-      for (let i = 0; i < 6; i++) pz('cedro', .345, 5.3 - (i % 2) * .05, .15 + (i % 3) * .012, .2 + i * .355, 2.75, 0); for (const h of [.7, 2.7, 4.8]) { pz('cedro', 2.1, .3, .10, 1.1, h, .12); pz('cedro', 2.1, .3, .10, 1.1, h, -.12); for (const u of [1, -1]) { pz('rame', 2.06, .09, .015, 1.1, h, .178 * u); for (let i = 0; i < 6; i++) pz('rame', .07, .07, .03, .2 + i * .355, h, .185 * u); } } }
-  }
-  return merli;
-}
-
 function edifici() {
   const c = new Costruttore(1);
   // Grande cortile (1Re 7:12): stessa muratura del cortile interno, tre file di pietre e una di cedro
@@ -79,20 +55,28 @@ function edifici() {
 /** Spiazzo in piano dentro (e poco fuori) ogni porta della cinta. */
 function spiazzi() { for (const o of piazze) spiana([{ p: Array.from({ length: o.nome === 'acque' ? 11 : 25 }, (_, i) => o.nome === 'acque' ? i + 14 : i).map(i => [o.x + o.nx * (i - 7), o.z + o.nz * (i - 7)]), w: 21, piatta: quota(o.x + o.nx * (o.nome === 'acque' ? 1 : 5), o.z + o.nz * (o.nome === 'acque' ? 1 : 5)), cede: .12, sfuma: o.nome === 'acque' ? 15 : 9 }]); }
 export async function creaCitta() {
-  spiazzi(); tracciaCanale(quota); terreVasche();
+  spiazzi(); terreSiti(); tracciaCanale(quota); terreVasche();
   const g = new THREE.Group(), c = edifici();
-  const p = Object.values(PORTE).map(q => daCartina(...q)), merli = [...cinta(c, mura, true, p), ...cinta(c, interno, false, [daCartina(614, 1317)], 8, 3.4)];
-  g.add(c.gruppo(), istanze(uvMondo(new RoundedBoxGeometry(1.35, 1.25, .7, 1, .1), 7), M.mura, merli));
+  const p = Object.values(PORTE).map(q => daCartina(...q)), pi = [daCartina(614, 1317)], k = new Cinta(c), dentro = (x, z) => inPoligono([x, z], mura), nord = (x, z, x0, z0) => z < z0;
 
-  const ab = await creaAbitato(() => { terreScale(); terreCanale(); }); g.add(creaScale()); const reggia = await creaReggia(); g.add(reggia.gruppo);
+  const ab = await creaAbitato(() => { terreScale(); terreCanale(); }); g.add(creaScale());
+  k.tratto(mura, true, p, (x, z) => !dentro(x, z), 9, 4); k.tratto(interno, false, pi, nord, 8, 3.4); for (const q of p) { const { q: r } = k.porta(q, mura, true, dentro); k.scala(r, 1, mura, true, 4, 9) || k.scala(r, -1, mura, true, 4, 9); } for (const q of pi) k.porta(q, interno, false, (x, z) => z > q[1]);
+  g.add(c.gruppo(), k.gruppo());
+  const reggia = await creaReggia(); g.add(reggia.gruppo);
   const sedili = []; { const { x0, x1, z0, z1 } = G, fila = (a, b, f) => { const n = Math.round((b - a) / 5.6), p = (b - a) / n; for (let i = 1; i < n; i += 2) sedili.push(f(a + i * p)); }, D = 6.4 + .32; // panche di pietra fra una porta e l'altra
     fila(x0 + 8, S.x0 - 6, x => [x, z1 - D, Math.PI]); fila(S.x1 + 6, x1 - 8, x => [x, z1 - D, Math.PI]); fila(18, z1 - 8, z => [x1 - D, z, -Math.PI / 2]); fila(z0 + 8, -18, z => [x1 - D, z, -Math.PI / 2]); fila(50, z1 - 8, z => [x0 + D, z, Math.PI / 2]); }
   // Pendii coltivati fuori le mura: muretti a secco lungo le curve di livello, vigne a monte, fichi e rocce affioranti. Illustrativo.
-  const valle = [], alberiV = [], occupato = [], aperto = (x, z, m) => !(x > -170 && x < 300 && z > -260 && z < 900) || !inPoligono([x, z], mura) && distLinea([x, z], mura, true) > 7 + m && !inAcqua(x, z, Math.max(.7, 3 + m)) && Math.hypot(x - canale[10].x, z - canale[10].z) > 9 && Math.hypot(x - vasche[1].cx, z - vasche[1].cz) > 6 && !piazze.some(p => Math.hypot(p.x - x, p.z - z) < 24), gr = (x, z, d = 5) => [(quota(x + d, z) - quota(x - d, z)) / (2 * d), (quota(x, z + d) - quota(x, z - d)) / (2 * d)];
+  const valle = [], alberiV = [], occupato = [], torri = [], aperto = (x, z, m) => !neiSiti(x, z, m) && ( !(x > -170 && x < 300 && z > -260 && z < 900) || !inPoligono([x, z], mura) && distLinea([x, z], mura, true) > 7 + m && !inAcqua(x, z, Math.max(.7, 3 + m)) && Math.hypot(x - canale[10].x, z - canale[10].z) > 9 && Math.hypot(x - vasche[1].cx, z - vasche[1].cz) > 6 && !piazze.some(p => Math.hypot(p.x - x, p.z - z) < 24)) && !torri.some(t => Math.hypot(t[0] - x, t[1] - z) < 4 + m || Math.hypot(t[2] - x, t[3] - z) < 5 + m), gr = (x, z, d = 5) => [(quota(x + d, z) - quota(x - d, z)) / (2 * d), (quota(x, z + d) - quota(x, z - d)) / (2 * d)];
   for (let prove = 0, fatti = 0; prove < 9000 && fatti < 210; prove++) { let x = 70 + rnd() * 290, z = -60 + rnd() * 860, [gx, gz] = gr(x, z), g0 = Math.hypot(gx, gz); if (!aperto(x, z, 3) || suStrada(x, z, 3) || g0 < .09 || g0 > .55 || occupato.some(o => Math.hypot(o[0] - x, o[1] - z) < 11)) continue;
     const n = 9 + Math.floor(rnd() * 15), linea = []; for (let i = 0; i < n; i++) { [gx, gz] = gr(x, z); const m = Math.hypot(gx, gz); if (m < .06 || !aperto(x, z, 1) || suStrada(x, z, 2) || occupato.some(o => Math.hypot(o[0] - x, o[1] - z) < 7)) break; linea.push([x, z, gx / m, gz / m]); x += -gz / m * 1.95; z += gx / m * 1.95; } if (linea.length < 6) continue; fatti++; const vigna = rnd() < .62;
     linea.forEach(([a, b, ux, uz], i) => { occupato.push([a, b]); valle.push(['muretto', a, b, Math.atan2(-ux, -uz), .95 + rnd() * .1]); if (vigna) for (const d of [1.7, 3.5, 5.3]) { if (rnd() < .92) valle.push(['vite', a + ux * d + (rnd() - .5) * .3, b + uz * d + (rnd() - .5) * .3, rnd() * 6.28, .85 + rnd() * .3]); } else if (i % 4 === 2) alberiV.push({ t: ['ulivo_a', 'ulivo_c', 'fico_g', 'melograno', 'ulivo_b', 'mandorlo'][Math.floor(rnd() * 6)], x: a + ux * 3, z: b + uz * 3, r: rnd() * 6.28, s: .75 + rnd() * .35 }); }); }
+  // Torri e strettoi delle vigne (Isa 5:1, 2): accanto alle file di viti, dove il pendio è dolce
+  for (let i = 0; i < valle.length && torri.length < 7; i += 3) { const [t, a, b] = valle[i]; if (t !== 'vite' || torri.some(q => Math.hypot(q[0] - a, q[1] - b) < 95)) continue; for (let k = 0; k < 10; k++) { const w = k * .63, x = a + Math.cos(w) * 11, z = b + Math.sin(w) * 11, sx = x + Math.cos(w + .9) * 8.5, sz = z + Math.sin(w + .9) * 8.5, buono = (x, z, r) => aperto(x, z, 2) && !suStrada(x, z, r) && !occupato.some(o => Math.hypot(o[0] - x, o[1] - z) < r) && Math.hypot(...gr(x, z)) < .30, lib = (x, z, r) => buono(x, z, r) && !valle.some(v => Math.hypot(v[1] - x, v[2] - z) < r - 1); if (lib(x, z, 4) && lib(sx, sz, 5)) { torri.push([x, z, sx, sz, aValle(x, z)]); break; } } }
   for (let i = 0; i < 260; i++) { const x = 70 + rnd() * 330, z = -120 + rnd() * 980, [gx, gz] = gr(x, z); if (aperto(x, z, 2) && Math.hypot(gx, gz) > .2 && !occupato.some(o => Math.hypot(o[0] - x, o[1] - z) < 6)) valle.push(['roccia', x, z, rnd() * 6.28, .6 + rnd() * 1.1]); }
+  g.add(await creaSiti({ cisterne: [...ab.cisterne, ...piazze.map(q => [q.x - q.tx * 10.5 + q.nx * 12.6, q.z - q.tz * 10.5 + q.nz * 12.6])], torri }));
+  const rett = (x, z, hx, hz, r = 0) => ({ x, z, ux: Math.cos(r), uz: -Math.sin(r), a: -hx, b: hx, c: -hz, d: hz });
+  segnaPiedi([...k.impronte, ...ab.case_.map(({ x, z, m }) => { const e = m.elements, s = Math.hypot(e[0], e[2]); return rett(x, z, 4 * s, 4 * s, Math.atan2(-e[2], e[0])); }), ...SITI.filter(s => s.t === 'deposito' || s.t === 'sepolcro_re').map(s => rett((s.box[0] + s.box[1]) / 2, (s.box[2] + s.box[3]) / 2, (s.box[1] - s.box[0]) / 2 - .8, (s.box[3] - s.box[2]) / 2 - .8)), ...SITI.filter(s => s.t === 'sepolcro').map(s => rett(s.x, s.z, 3.2, 2.2, s.r ?? 0)), ...torri.flatMap(([x, z, sx, sz, r]) => [rett(x, z, 2, 2, r), rett(sx, sz, 2.8, 1.6, r)]), ...[G, ...Object.values(TERRAZZE).map(([x0, x1, z0, z1]) => ({ x0, x1, z0, z1 }))].map(q => rett((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2, (q.x1 - q.x0) / 2, (q.z1 - q.z0) / 2))]);
+  g.add(pietreCadute(k.impronte.map(r => ({ ...r, libero: (x, z) => !suStrada(x, z, .6) && !inAcqua(x, z, .2) }))));
   const gc = ab.gruppo; gc.name = 'case'; g.add(gc);
 
 

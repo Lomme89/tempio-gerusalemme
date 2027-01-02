@@ -84,11 +84,22 @@ if (!ok(...p) || prima && (Math.abs(quota(...p) - quota(...prima)) > 5.5 || Math
 }
 /** Accessi ai palazzi: niente case davanti alle porte e ai pianerottoli. */
 const SGOMBRI = [[24, 48, 199, 211], [60, 73, 226, 239], [56, 75, 262, 304], [112, 121, 201, 211], [7, 21, 485, 499]];
+/** Siti che occupano spazio (siti.js). r: verso della fronte; piano: larghezza spianata; raggio: spazio vietato a case, vie e piante. */
+export const SITI = [
+  { t: 'deposito', x: 100, z: 164, r: 0, piano: 13, lungo: 9, raggio: 11, box: [93, 107, 154, 175.5] }, // 1Re 9:19; 1Cr 27:25
+  { t: 'deposito', x: 174, z: 130, r: 0, piano: 13, lungo: 9, raggio: 11, box: [167, 181, 120, 141.5] }, // presso la Porta dei Cavalli: 1Re 4:26
+  { t: 'sepolcro_re', x: -25, z: 716, r: -Math.PI / 2 - .1, piano: 0, su: .1, raggio: 10, box: [-33, -17, 707, 725] }, // 1Re 2:10; 11:43; Ne 3:16
+  { t: 'terrapieno', x: 47, z: 530, x0: 40.2, x1: 53, z0: 510, z1: 552, raggio: 0, box: [38.8, 55, 508, 554] },
+  ...[[108, -258], [131, -244], [116, -232]].map(([x, z], i) => ({ t: 'aia', x, z, r: i * 2.1, piano: 15, sfuma: 7, raggio: 10 })),
+  ...[[262, 372, 0], [283, 410, 0], [268, 448, 0], [290, 486, 0], [262, 530, 0], [281, 566, 0], [255, 610, 0], [276, 335, 0]].map(([x, z]) => ({ t: 'sepolcro', x, z, r: -Math.PI / 2 + Math.sin(z) * .3, raggio: 6, su: .05 })),
+];
+const neiSiti = (x, z, m = 0) => SITI.some(s => s.box ? x > s.box[0] - m && x < s.box[1] + m && z > s.box[2] - m && z < s.box[3] + m : Math.hypot(x - s.x, z - s.z) < s.raggio + m);
+export { neiSiti };
 /** Aree occupate e funzioni "si può passare" / "si può costruire". */
 export function campo() {
   const edifici = [[G.x0 - 2, G.x1 + 4, G.z0 - 2, G.z1 + 4], [S.x0 - 1.2, S.x1 + 1.2, S.z0, S.z1], [E.x0, E.x1 + 1.2, E.z0 - 1.2, E.z1 + 1.2], ...Object.values(TERRAZZE).map(([a, b, d, e]) => [a, b, d, e])], dentro = (x, z, m) => edifici.some(([a, b, d, e]) => x > a - m && x < b + m && z > d - m && z < e + m), can = canale.filter((q, i) => i % 6 === 0 && q.z < 720).map(q => [q.x, q.z]);
   const nel = (x, z, m) => inPoligono([x, z], mura) && distLinea([x, z], mura, true) > m, in0 = (x, z, m) => Math.hypot(x - PORTA_INTERNA[0], z - PORTA_INTERNA[1]) < 4 || distLinea([x, z], interno, false) > m;
-  return { mura, interno, PIAZZE: { edifici }, vietati: (x, z) => dentro(x, z, 0), strada: (x, z) => nel(x, z, 6) && !dentro(x, z, 3.2) && in0(x, z, 4.5),
-    costruibile: (x, z, m = 0) => !SGOMBRI.some(([a, b, d, e]) => x > a - m && x < b + m && z > d - m && z < e + m) && nel(x, z, 4.4 + m) && !dentro(x, z, 1.2 + m * .6) && distLinea([x, z], interno, false) > 3 + m && !piazze.some(p => Math.hypot(p.x + p.nx * 6 - x, p.z + p.nz * 6 - z) < 13 + m * .4) && Math.hypot(x - PIEDE[0], z - PIEDE[1] - 6) > 15 + m * .5 && Math.hypot(x - CORTE_EST[0], z) > 10 + m * .5 && Math.hypot(x - CROCE[0], z - CROCE[1]) > 7 + m * .5,
-    fuori: (x, z) => !inPoligono([x, z], mura) && distLinea([x, z], mura, true) > 8 && (!can.length || distLinea([x, z], can, false) > 4.6) };
+  return { mura, interno, PIAZZE: { edifici }, vietati: (x, z) => dentro(x, z, 0), strada: (x, z) => nel(x, z, 6) && !neiSiti(x, z, 2.4) && !dentro(x, z, 3.2) && in0(x, z, 4.5),
+    costruibile: (x, z, m = 0) => !neiSiti(x, z, m) && !SGOMBRI.some(([a, b, d, e]) => x > a - m && x < b + m && z > d - m && z < e + m) && nel(x, z, 4.4 + m) && !dentro(x, z, 1.2 + m * .6) && distLinea([x, z], interno, false) > 3 + m && !piazze.some(p => Math.hypot(p.x + p.nx * 6 - x, p.z + p.nz * 6 - z) < 13 + m * .4) && Math.hypot(x - PIEDE[0], z - PIEDE[1] - 6) > 15 + m * .5 && Math.hypot(x - CORTE_EST[0], z) > 10 + m * .5 && Math.hypot(x - CROCE[0], z - CROCE[1]) > 7 + m * .5,
+    fuori: (x, z) => !neiSiti(x, z, 2) && !inPoligono([x, z], mura) && distLinea([x, z], mura, true) > 8 && (!can.length || distLinea([x, z], can, false) > 4.6) };
 }

@@ -11,7 +11,7 @@ import { conCase } from './orizzonti.js';
 import { disegnaStrade } from './mappa-strade.js';
 import { istanze } from './tempio.js';
 import { rete, vicine, suStrada, PASSO, SPIAZZI } from './strade.js';
-import { ASSI, FUORI, anulari, campo } from './pianta.js';
+import { ASSI, FUORI, anulari, campo, SITI } from './pianta.js';
 export { suStrada };
 
 let seme = 91; const rnd = () => (seme = (seme * 16807) % 2147483647) / 2147483647;
@@ -34,7 +34,9 @@ function pietreVie(l) {
   geo.forEach((q, i) => { if (!mm[i].length) return; const o = new Schiera(g, { ...prepara(mm[i].map(m => ({ m })), c => c.m, .6, 0), gradi: [{ fino: 150, max: 1200, parti: [[q, M.roccia, { nome: 'pietre' }]] }] }); void o; });
   g.traverse(o => { o.userData.salta = true; }); return g; // si calpestano: niente collisioni
 }
-const TINTE = [[.110, .10, .97], [.105, .16, .88], [.092, .18, .80], [.115, .12, .93], [.095, .15, .85], [.12, .06, .86]];
+// Muri intonacati: calce chiara nelle case curate (Ez 13:11, 15), fango e paglia nelle altre (WOL 1200003510). La tinta moltiplica la stessa trama; può superare 1.
+const TERRA_ = [[1.10, 1.10, 1.12], [1.20, 1.16, 1.08], [1.02, 1.06, 1.12], [1.14, 1.20, 1.30]], CALCE = [1.38, 1.62, 2.18];
+const tintaCasa = agiata => { const t = TERRA_[Math.floor(rnd() * 4)], q = rnd(), k = q < (agiata ? .72 : .42) ? .62 + rnd() * .38 : rnd() * .30, l = .93 + rnd() * .12; return new THREE.Color(...t.map((v, i) => (v + (CALCE[i] - v) * k) * l)); };
 const STOFFE = [0x8f3b2a, 0x33496e, 0xb98a3c, 0xcdbb98, 0x6e4a3a, 0x7d7a4a];
 let semeLuci = 7; const caso = () => { const v = Math.sin(++semeLuci * 91.17) * 43758.5; return v - Math.floor(v); }; // a parte, per non spostare le case
 const MATERIE = { muro: 'muroCasa', casa: 'pietrame', tetto: 'tettoCasa', corteccia: 'trave', paglia: 'frasche', buio: 'buioCasa' }, NCASE = 10, RECINTO = 10;
@@ -63,8 +65,8 @@ export async function creaAbitato(dopoVie) {
       const scelte = s.tipo === 'principale' ? [6, 9, 7, 6, 1, 4, 5, 3] : giu > 1.6 ? [3, 1, 5, 0, 8] : [0, 1, 2, 4, 5, 7, 8, 3, 2, 0]; let t; do t = scelte[Math.floor(rnd() * scelte.length)]; while (t === prima);
       // Le case col vano aperto vogliono il pavimento libero: dove il pendio entrerebbe in casa ne va una chiusa
       if ([2, 4, 5].includes(t) && [[-3, 2.4], [0, 1.2], [3, .4], [3, 2.4], [2, 1.6]].some(([u, w]) => quotaT(X + (-nz * u - nx * w) * k, Z + (nx * u - nz * w) * k) > y + .12)) t = prima === 1 ? 3 : 1; prima = t;
-      const r = Math.atan2(-nx, -nz), sy = .95 + rnd() * .14, c = TINTE[Math.floor(rnd() * TINTE.length)]; posate.push([X, Z, 3.3 * k]);
-      case_.push({ tipo: t, m: mat(X, y, Z, r, k, sy), x: X, y, z: Z, tetti: modelli[t].tetti, porta: modelli[t].porte?.[0], luci: [caso(), caso(), caso()], tinta: new THREE.Color().setHSL(c[0] + (rnd() - .5) * .02, c[1], c[2] * (.94 + rnd() * .12)) });
+      const r = Math.atan2(-nx, -nz), sy = .95 + rnd() * .14; posate.push([X, Z, 3.3 * k]);
+      case_.push({ tipo: t, m: mat(X, y, Z, r, k, sy), x: X, y, z: Z, tetti: modelli[t].tetti, porta: modelli[t].porte?.[0], luci: [caso(), caso(), caso()], tinta: tintaCasa(t === 9 || t === 7) });
       const c1 = Math.cos(r), s1 = Math.sin(r), qui = (u, w) => [X + (u * c1 + w * s1) * k, Z + (-u * s1 + w * c1) * k];
       if (t === 6 || (rnd() < .22 && [0, 1, 3, 7].includes(t))) { const [tx, tz] = qui(-1.9, 2.75); if (t !== 6) { tende.push(mat(tx, y, tz, r, k)); tintaT.push(new THREE.Color(STOFFE[Math.floor(rnd() * STOFFE.length)])); } const [fx, fz] = qui(-1.6, 3.75); facciate.push({ x: fx, z: fz, r, mercato: true }); }
       if (rnd() < .8) { const [tx, tz] = qui(2.2, 3.3); facciate.push({ x: tx, z: tz, r }); } if (rnd() < .4) { const [tx, tz] = qui(-3.0, 3.3); facciate.push({ x: tx, z: tz, r }); }
@@ -75,6 +77,8 @@ export async function creaAbitato(dopoVie) {
         else { for (const [u, w] of [[-1.3, -5.2], [1.2, -5.2], [-1.3, -6.8], [1.2, -6.8]]) { const [ax, az] = qui(u, w); piante('orto', ax, az, 1, r); } const [bx, bz] = qui(rnd() < .5 ? -2 : 2, -8); piante(rnd() < .5 ? 'fico_g' : 'melograno', bx, bz, .75 + rnd() * .3); } } } }
       if ([0, 7].includes(t) && rnd() < .5) { const [px, pz] = qui(t ? 2.1 : -1.4, 4.0 - .1); if (s.tipo === 'via' && !suStrada(px, pz, -.6)) piante('pergola', px, pz, .8, r); }
       salta = 7.1 * k + (rnd() < .10 ? 4 : .1); } }
+  // Cisterne di quartiere, in un angolo libero a un passo dalla via (WOL 1200000978)
+  const cisterne = []; for (let t = 0; t < 6000 && cisterne.length < 16; t++) { const x = -105 + rnd() * 320, z = -175 + rnd() * 990; if (!ok(x, z, 0) || urta(x, z, 1.7) || vicine(x, z, 1.5) || !vicine(x, z, 3.6) || cisterne.some(c => Math.hypot(c[0] - x, c[1] - z) < 42) || Math.hypot(quota(x + 1, z) - quota(x - 1, z), quota(x, z + 1) - quota(x, z - 1)) > .34) continue; posate.push([x, z, 1.5]); cisterne.push([x, z]); }
   // Terreno rimasto libero fra le case e lungo le mura: alberi, macchie e aiuole, più fitti dove c'è spazio (illustrativo)
   const ALB = ['ulivo_a', 'ulivo_b', 'ulivo_c', 'fico_g', 'melograno', 'mandorlo', 'ulivo_a', 'palma', 'cipresso', 'quercia']; let na = 0;
   for (let t = 0; t < 9000 && na < 620; t++) { const x = -105 + rnd() * 320, z = -175 + rnd() * 990; if (!ok(x, z, 0) || urta(x, z, 2.1) || vicine(x, z, 1.7)) continue; posate.push([x, z, 1.7]); const a = ALB[Math.floor(rnd() ** 1.25 * ALB.length)]; piante(a, x, z, a === 'cipresso' ? .6 + rnd() * .35 : .72 + rnd() * .45); na++; }
@@ -84,7 +88,7 @@ export async function creaAbitato(dopoVie) {
     const parti = (l, nome) => l.map(([geo, ma]) => [geo, ma, { nome, colori: ma === M.muroCasa ? tinte : ma === M.buioCasa ? luci : undefined }]), s = new Schiera(g, { mm, centri, gradi: [{ fino: 70, max: t === RECINTO ? 50 : 30, parti: parti(modelli[t].vic, 'casa') }, { fino: 1e6, parti: parti(modelli[t].lon, 'casa') }] }); s.gradi[0].mesh.forEach(i => { i.userData.salta = true; }); s.gradi[1].mesh.forEach(i => { i.userData.matrici = q.map(c => c.m); }); }
   if (tende.length) { const c = new Costruttore(1), p = new THREE.PlaneGeometry(2.7, 2.1, 8, 6).rotateX(-Math.PI / 2), a = p.attributes.position; for (let i = 0; i < a.count; i++) { const u = a.getX(i) / 1.35, w = (a.getZ(i) + 1.05) / 2.1; a.setY(i, 2.45 - .42 * w - .20 * (1 - u * u) * Math.sin(w * Math.PI) - .05 * Math.cos(u * 9) * w); } p.computeVertexNormals(); c.add('telo', p, 0, 0, 1.05);
     for (const s of [-1, 1]) c.add('corteccia', new THREE.CylinderGeometry(.045, .055, 3, 6), s * 1.3, .55, 2.08); for (const q of c.gruppo().children) { const i = istanze(q.geometry, q.material, tende); if (q.name === 'telo') tintaT.forEach((k, n) => i.setColorAt(n, k)); g.add(i); } }
-  disegnaStrade([...l, ...SPIAZZI], nodi); g.add(pietreVie(l)); console.info(`vie ${l.length}, incroci ${nodi.length}, case ${case_.length}, cortili ${recinti.length}, piante in città ${verde.length}`);
+  disegnaStrade([...l, ...SPIAZZI, ...SITI.filter(s => s.t === 'aia' || s.t === 'deposito').map(s => s.t === 'aia' ? { p: [[s.x - .5, s.z], [s.x, s.z], [s.x + .5, s.z]], w: 17, tipo: 'sentiero' } : { p: [[s.x, s.z - 9], [s.x, s.z], [s.x, s.z + 11]], w: 13, tipo: 'sentiero' })], nodi); g.add(pietreVie(l)); console.info(`vie ${l.length}, incroci ${nodi.length}, case ${case_.length}, cortili ${recinti.length}, piante in città ${verde.length}`);
   const tetti = modelli.slice(0, NCASE).map(k => creaQuote(k.lon.map(([geometry]) => ({ geometry, matrixWorld: new THREE.Matrix4() })), .5)); conCase(case_.map(c => ({ m: c.m, alto: tetti[c.tipo] })));
-  return { gruppo: g, verde, vie: l, n: case_.length, case_, facciate, cortili, terra: piano };
+  return { gruppo: g, verde, vie: l, n: case_.length, case_, facciate, cortili, cisterne, terra: piano };
 }

@@ -37,9 +37,9 @@ export class Schiera {
   }
   passo(cx, cy, cz) {
     const { centri: c, mm, gradi: G, N, fuori } = this, U = G.length - 1; for (const g of G) g.nv = g.ns = 0; let firma = 0, tutto = 0;
-    const metti = (g, i, f) => { tutto = (Math.imul(tutto, 31) + i * 8 + (f ? f > 0 ? 1 : 2 : 0) + G.indexOf(g) * 131071) | 0; g.fv[g.nv] = f; g.v[g.nv++] = i; };
+    const metti = (g, i, f) => { tutto = (Math.imul(tutto, 31) + 1 + i * 8 + (f ? f > 0 ? 1 : 2 : 0) + G.indexOf(g) * 131071) | 0; g.fv[g.nv] = f; g.v[g.nv++] = i; };
     for (let i = 0, k = 0; i < N; i++, k += 4) { if (fuori?.has(i)) continue; const x = c[k], y = c[k + 1], z = c[k + 2], r = c[k + 3], d = Math.sqrt((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2); let t = 0; while (t <= U && (d >= G[t].f + LARGO || G[t].nv + G[t].ns >= G[t].max)) t++; if (t > U) continue;
-      const g = G[t]; if (inVista(x, y, z, r) && !coperto(x, this.cime[i], z, r)) { const passa = g.f < 1e5 && d > g.f * SFUMA - LARGO, dopo = passa && t < U && G[t + 1].nv + G[t + 1].ns < G[t + 1].max; if (passa && (dopo || t === U)) { metti(g, i, -g.f); if (dopo) metti(G[t + 1], i, g.f); firma = (firma * 31 + 7) | 0; } else metti(g, i, 0); } else if (g.ombra && inOmbra(x, y, z, r)) { g.s[g.ns++] = i; tutto = (Math.imul(tutto, 31) + i * 8 + 5) | 0; } else continue; firma = (firma * 31 + i * 4 + t) | 0; }
+      const g = G[t]; if (inVista(x, y, z, r) && !coperto(x, this.cime[i], z, r)) { const passa = g.f < 1e5 && d > g.f * SFUMA - LARGO, dopo = passa && t < U && G[t + 1].nv + G[t + 1].ns < G[t + 1].max; if (passa && (dopo || t === U)) { metti(g, i, -g.f); if (dopo) metti(G[t + 1], i, g.f); firma = (firma * 31 + 7) | 0; } else metti(g, i, 0); } else if (g.ombra && inOmbra(x, y, z, r)) { g.s[g.ns++] = i; tutto = (Math.imul(tutto, 31) + 1 + i * 8 + 5) | 0; } else continue; firma = (firma * 31 + 1 + i * 4 + t) | 0; }
     if (tutto !== this.tutto) for (const g of G) this.scrivi(g); this.tutto = tutto; const cambia = firma !== this.firma; this.firma = firma; return cambia;
   }
   /** Porta nei buffer le copie elencate in un grado. */

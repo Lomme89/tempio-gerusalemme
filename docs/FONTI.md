@@ -214,3 +214,12 @@ Modulo `src/reggia.js`, pianta in `src/reggia-pianta.js`, arredi in `tools/blend
 - WOL 1200003317 «Olivo»: pendii rocciosi a terrazze o fondovalle, oltre 6 m, foglioline grigioverdi. 1200000565 «Orzo»: seminato dopo le prime piogge, maturo in nisan, alto circa 1 m. 1200001552 «Foresta»: un tempo foreste estese (1Sa 22:5; 2Cr 27:4). 1200003318 «Monte degli Ulivi»: soprattutto olivi, con palme e mirti (Ne 8:15).
 - Fuori dal testo biblico: i pollini dell'età del Ferro nella zona di Giuda indicano macchia mediterranea (quercia, terebinto, pino d'Aleppo) e molti olivi ([Radiocarbon](https://resolve.cambridge.org/core/journals/radiocarbon/article/abs/vegetation-and-climate-changes-during-the-bronze-and-iron-ages-3600600-bce-in-the-southern-levant-based-on-palynological-records/BDE82D9216327EA34C71CF9F64FF3C46)).
 - Illustrativi: posizione e confini di campi, uliveti e boschi, la scelta dei versanti a nord per il bosco, le proporzioni fra le specie.
+
+## Edifici e luoghi
+- Case: WOL 1200002095 «Casa», 1200003510 «Intonaco» (Ez 13:11, 15). Pietra o mattoni su base di pietra, intonaco di terra o calce.
+- Mura e porte: WOL 1200001556 «Fortificazioni». Grosse pietre, base inclinata, merli verso l'esterno, feritoie, torri sporgenti più alte fino a 3 m. Le porte con camere laterali riprendono quella di [Khirbet Qeiyafa](https://library.biblicalarchaeology.org/?p=116088), del X secolo a.E.V.; le panche servono agli anziani che sedevano alla porta (De 21:19; Ru 4:1, 2).
+- Terrapieno (2Sa 5:9; 1Re 9:15, 24; 11:27; WOL 1200003124): non si sa che cosa fosse. La forma a gradoni riprende la [struttura in pietra a gradoni](https://en.wikipedia.org/wiki/Stepped_Stone_Structure), di data discussa; il legame con il terrapieno è un'ipotesi.
+- Depositi: 1Re 9:19; 1Cr 27:25; WOL 1200004241. Aie: De 25:4; Isa 41:15; Ru 3:2; WOL 1200004389. Torre e strettoio della vigna: Isa 5:1, 2; WOL 1200003550, 1200004459. Cisterne: WOL 1200000978.
+- Sepolcri: dei re nella Città di Davide (1Re 2:10; 11:43; Ne 3:16); scavati nella roccia sui pendii (WOL 1200000842; Isa 22:16, più tardo).
+- Illustrativi: posto, numero e aspetto di tutti questi luoghi, numero e distanza delle torri, scale.
+- Non messi perché attestati solo più tardi: via dei fornai (Ger 37:21), casa del vasaio (Ger 18:2), tunnel e mura di Ezechia.

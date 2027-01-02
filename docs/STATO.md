@@ -8,6 +8,7 @@ Sito: https://lomme89.github.io/tempio-gerusalemme/ (si aggiorna a ogni push su 
 - Prima ancora: `uomo_a` con capelli e barba di Tuftwork, 7,5 ms con 10 persone vicine (`scripts/costo-folla.mjs`).
 - Pannello: pianta a tutta larghezza, numeri uguali su pianta ed elenco.
 
+- Mura e porte in `src/cinta.js`, luoghi di lavoro e sepolture in `src/siti.js` (posti in `SITI`, `src/pianta.js`; modelli da `tools/blender/luoghi.py`), attacco a terra in `src/piede.js`: vedi la fine di `STUDIO_RESA.md`.
 - Campagna rifatta: uso del suolo in `src/campagna.js`, alberi a rametti, erba, cereali e boschi: vedi «Verde» in fondo a `STUDIO_RESA.md`.
 - Braccia e mani rifatte su tutte le figure (`tools/blender/ossa.py`): la presa decide polso, gomito e spalla, le dita si chiudono a contatto. Per provarne una: i limiti superati compaiono con ` !` nel registro di `persone.py`.
 - Mestieri in città: macinatrice, tessitrice, vasaio, mercante, pastore, guardia. Il corpo è di un'altra figura (`volto` in `persone.py`, `VOLTO` in `src/persone.js`); i posti sono in `elenco()`, gli oggetti in `src/arredi.js`. Niente impostor: versione media fino a 150 m, poi la sagoma.

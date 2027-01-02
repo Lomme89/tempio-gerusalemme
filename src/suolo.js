@@ -1,6 +1,7 @@
 // Erba, cereali, fiori e sassi attorno all'osservatore: celle fisse nel mondo, riempite man mano che ci si sposta.
 // Lontano restano meno fili, ma più larghi: la superficie coperta è quella (Cook e altri, «Stochastic simplification of aggregate detail», SIGGRAPH 2007; per l'erba Jahrmann e Wimmer,
 // «Responsive real-time grass rendering», I3D 2017). Il colore alla radice è quello del terreno (PRATERIA), i ciuffi vicini pendono dalla stessa parte.
+import { distPiede } from './piede.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { quota, fbm, campiona, ombraRadente, PRATERIA } from './terreno.js';
@@ -67,9 +68,9 @@ export function creaSuolo() {
       for (let k = 0; k < t.n; k++) {
         let x = (ci + h(ci, cj, k + ti * 500)) * CELLA, z = (cj + h(cj, ci, k + 91 + ti * 500)) * CELLA; const r = h(ci + k, cj, 3 + ti); let ok = !vietato(x, z) && !suStrada(x, z, ti === 1 ? -.1 : -.35 + r * .9) && !inAcqua(x, z, ti === 1 ? .6 : .2);
         if (ok && t.grano) { const c = campoDi(x, z); if (!(ok = semina(c) && !inPoligono([x, z], mura))) continue; const S_ = Math.sin(c.d), C_ = Math.cos(c.d), a = -S_ * x + C_ * z, b = Math.round(a / .8) * .8 - a; x -= S_ * b; z += C_ * b; }
-        else if (ok) { const dentro = inPoligono([x, z], mura), f = fbm(x / 9 + 3, z / 9 + ti * 40); ok = ti === 2 ? f > .52 && r < .55 : dentro ? r < (ti ? .35 : 1) : ti ? f > .42 || r < .25 || suStrada(x, z, 1.1) : !0;
-          if (ok && !ti) { const c = campoDi(x, z), u = x / CELLA - ci, v = z / CELLA - cj, e = (E[0][0] * (1 - u) + E[1][0] * u) * (1 - v) + (E[0][1] * (1 - u) + E[1][1] * u) * v; ok = r < (e - .22 + (f - .5) * .7) * 2.4 && !(semina(c) && !dentro); if (c.t === 'bosco' && c.bordo > 3) ok &&= r < .45; } else if (ok && ti === 2) ok = dentro || !semina(campoDi(x, z)); }
-        if (!ok) continue;
+        else if (ok && distPiede(x, z) > -.3) { const pie = distPiede(x, z), dentro = inPoligono([x, z], mura), f = fbm(x / 9 + 3, z / 9 + ti * 40); ok = ti === 2 ? f > .52 && r < .55 : dentro ? r < (ti ? .35 : 1) : ti ? f > .42 || r < .25 || suStrada(x, z, 1.1) : !0;
+          if (ok && !ti) { const c = campoDi(x, z), u = x / CELLA - ci, v = z / CELLA - cj, e = (E[0][0] * (1 - u) + E[1][0] * u) * (1 - v) + (E[0][1] * (1 - u) + E[1][1] * u) * v; ok = (r < (e - .22 + (f - .5) * .7) * 2.4 && !(dentro && pie < .8 && r > .2) || !dentro && pie < 1.1 && r < f * 1.25 && !suStrada(x, z, 1.2)) && !(semina(c) && !dentro); if (c.t === 'bosco' && c.bordo > 3) ok &&= r < .45; } else if (ok && ti === 2) ok = dentro || !semina(campoDi(x, z)); }
+        if (!ok || distPiede(x, z) < -.3) continue;
         const y = quota(x, z), w = h(k, ci, cj + 7), c = t.grano && campoDi(x, z), s = t.grano ? (c.t === 'orzo' ? 1.05 : .85) * (.85 + .3 * w) : t.fiore ? .8 + r * .6 : ti ? .025 + .30 * w ** 5 + .03 * r : (.42 + 1.15 * fbm(x / 4 + 9, z / 4) ** 1.5 + (w > .96 ? .5 : 0)) * (.8 + .4 * w) * 1.25;
         q.setFromEuler(e.set(ti === 1 ? (r - .5) * .5 : 0, t.grano ? -c.d : t.erba ? fbm(x / 7, z / 7 + 30) * 14 + (w - .5) * 1.6 : r * 40, 0)); M.compose(v.set(x, y - (ti === 1 ? s * .12 : .01), z), q, ti === 1 ? sc.set(s * (1 + r * .6), s, s) : t.erba ? sc.set(.75 + s * .25, s, .75 + s * .25) : sc.setScalar(s));
         if (ti !== 1) { const gx = (quota(x + .6, z) - quota(x - .6, z)) / 1.2, gz = (quota(x, z + .6) - quota(x, z - .6)) / 1.2, m = M.elements; m[1] = gx * m[0] + gz * m[2]; m[9] = gx * m[8] + gz * m[10]; } // la chiazza segue il pendio, i fili restano dritti

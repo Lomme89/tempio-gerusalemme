@@ -1,4 +1,5 @@
 // Oggetti d'uso sparsi in città e nei cortili: modelli di tools/blender/arredi.py, materie di Patina, versione completa solo vicino a chi guarda.
+import { SITI } from './pianta.js';
 import * as THREE from 'three';
 import { carica } from './modelli.js';
 import { Schiera, prepara } from './schiera.js';
@@ -96,6 +97,10 @@ function fauna({ case_, cortili, piazze, vie, pascoli, terra, gente, out, metti 
   for (const { tipo, m } of case_) if (rnd() < .13) for (let i = 0, n = 2 + Math.floor(rnd() * 4); i < n; i++) { const [a, y, b] = TETTO[tipo]; v.set(a + fra(-.7, .7), y, b + fra(-.5, .5)).applyMatrix4(m); metti(rnd() < .5 ? 'colomba' : 'colomba_b', v.x, v.y, v.z, rnd() * 6.28, fra(.92, 1.08)); }
   // Casa del re: pavoni presso la vasca (1Re 10:22), cavalli e la mula alla porta (1Re 1:33; 10:26)
   for (const [t, x, z, r] of [['pavone', -3.4, 190.6, 1.2], ['pavone', 7.4, 184.2, -1.9], ['cavallo', 28.5, 197.2, 1.9], ['cavallo', 28.6, 199.6, 1.5], ['mulo', 28.4, 212.4, 1.4]]) posa(t, x, z, r) || presso(t, x, z, 1.8, r);
+  // Aie: i buoi davanti alla treggia, covoni in attesa, grano già ventilato (De 25:4; Ru 3:7). Depositi: sacchi e giare alla porta
+  for (const q of SITI) { const c = Math.cos(q.r ?? 0), a = Math.sin(q.r ?? 0), qui = (t, u, w, r = rnd() * 6.28, k = fra(.95, 1.05), su = 0) => { const X = q.x + u * c + w * a, Z = q.z - u * a + w * c; metti(t, X, terra(X, Z) + su, Z, (q.r ?? 0) + r, k); };
+    if (q.t === 'aia') { qui('bue', 2.35, 3.0, 0, 1, .2); qui('bue', 3.35, 3.05, .04, .97, .2); qui('pala', 5.0, -1.6, .6); qui('cesta_grano', 6.5, -2.9, undefined, 1.1, .05); qui('sacco_grano', 8.4, -3.2); qui('sacco_grano', 8.7, -2.7); qui('sacchi', 8.6, -4); for (let i = 0; i < 9; i++) qui('covone', -8.6 - (i % 3) * .55, -1.5 + Math.floor(i / 3) * .7, fra(0, 3)); colombe(q.x + 9, q.z + 2, 7, 1.6); }
+    if (q.t === 'deposito') { for (const [t, u, w] of [['pithos', -5.0, 10.2], ['pithos_b', -4.5, 10.5], ['pithos', 3.1, 9.3], ['pithos', 3.7, 9.4], ['anfora', 4.2, 9.5], ['sacchi', 4.9, 9.8], ['sacco_grano', 5.2, 10.3]]) qui(t, u, w); qui('asino', -3.4, 12, 1.3); if (q.x > 150) { qui('cavallo', 4.2, 12.4, -1.2); qui('cavallo', 6.0, 12.9, -1.4); qui('abbeveratoio', 5.0, 14.4, .1, 1); } } }
   // Fuori le mura: la coppia di buoi e l'asina con il puledro
   pascoli.forEach(([x, z, n], i) => { const R = 9 + n * .4, a = fra(0, 6.28); if (i % 2) { const X = x + Math.cos(a) * R, Z = z + Math.sin(a) * R; for (const k of [0, 1.9]) posa('bue', X + k, Z + k * .3, fra(-.25, .25) + 1, undefined, .5); } else if (posa('asino_b', x + Math.cos(a) * R, z + Math.sin(a) * R, a, undefined, .5)) posa('asinello', x + Math.cos(a) * R + 1.5, z + Math.sin(a) * R + .5, a + .4, undefined, .5); });
 }

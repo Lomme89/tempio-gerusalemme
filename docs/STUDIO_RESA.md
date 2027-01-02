@@ -253,3 +253,11 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - **Rifare le vedute**: `CHROMIUM=/percorso/chromium node scripts/impostori.mjs - piante`, col server su 5190 e `ktx` nel percorso.
 - **Triangoli** (leggera, 640x420): prato, piante da 702.000 a 312.000, erba da 541.000 a 512.000; collina, piante da 43.000 a 33.000, erba da 179.000 a 118.000. Tempi da rimisurare su una scheda vera.
 - Da leggere: [Bruneton e Neyret, foreste in tempo reale (2012)](https://inria.hal.science/hal-00650120), per la luce sui boschi lontani.
+
+## Mura, porte, luoghi e attacco a terra (2/1/2027)
+- Trame ripetute. Le mura sono lunghe e la stessa pietra chiara tornava ogni 8 m. La fusione fra copie (Heitz e Neyret 2018; Mikkelsen, JCGT 2022) va bene per trame disordinate, ma su pietre e mattoni le sdoppia: lo notano Lutz e altri. Qui ogni zona legge la trama con uno scorrimento diverso e, dove due zone si toccano, non si sfuma: vince la copia più alta, così il confine segue quasi sempre i giunti (`VARIA` in `src/invecchia.js`).
+- Copie dello stesso modello (case, merli, cantonali): ognuna prende un altro pezzo di trama, scelto dalla sua posizione. Torri a intervalli disuguali, cantonali di misure diverse, colori delle case fra terra e calce.
+- Mura (`src/cinta.js`): tratti tagliati a mitra, con la trama che prosegue da uno all'altro. Prima si accavallavano e ogni 7 m si vedeva una riga.
+- Attacco a terra (`src/piede.js`): la mappa delle strade tiene anche la distanza dalla costruzione più vicina. Il terreno la usa per la striscia di terra battuta e l'ombra ai piedi dei muri, l'erba per non nascere dentro le case e infittirsi fuori lungo le mura. I muri leggono la quota del terreno davanti a loro: fango e polvere partono da lì, anche sui pendii. Pietre cadute lungo le mura.
+- Corretto `src/schiera.js`: se cambiava solo la presenza della prima copia di un gruppo, i dati non si aggiornavano e l'oggetto poteva sparire.
+- Costo, a parità di veduta: triangoli quasi invariati (strada 7,4 milioni contro 7,5; mura 3,2 contro 3,0). I tempi con disegno via software sono troppo irregolari per un confronto. Da misurare su una scheda vera.
