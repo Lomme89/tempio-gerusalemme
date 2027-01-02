@@ -1,15 +1,15 @@
 // Sito installato come app: i file restano sul dispositivo (src/sw.js). Nel browser non si conserva niente in più: compare solo l'invito a installare.
 const $ = s => document.querySelector(s), MB = n => Math.round(n / 1e6), sw = navigator.serviceWorker;
 export const APP = navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches) && !document.fullscreenElement;
-const scrivi = (titolo, testo, su) => { const b = $('#app'); b.hidden = false; b.disabled = !su; b.querySelector('b').textContent = titolo; b.querySelector('small').textContent = testo; b.onclick = su ?? null; };
+const scrivi = (titolo, testo, su) => { const b = $('#installa'); b.hidden = false; b.disabled = !su; b.querySelector('b').textContent = titolo; b.querySelector('small').textContent = testo; b.onclick = su ?? null; };
 const chiedi = (che, file) => new Promise((si, no) => { const c = new MessageChannel(), t = setTimeout(() => no(new Error('attesa')), 12e4); c.port1.onmessage = e => { clearTimeout(t); si(e.data); }; sw.controller.postMessage({ che, file }, [c.port2]); });
 let registro;
 /** Da chiamare all'avvio: in app registra la copia, così anche i file di questo caricamento vengono tenuti. */
 export function avviaApp() {
   if (!import.meta.env.PROD) return;
   if (APP && sw) { registro = sw.register('./sw.js').catch(e => { console.warn('copia', e.message); }); return; }
-  const invita = () => scrivi('Installa come app', `Poi si apre senza riscaricare, anche senza connessione. Occupa circa ${__MB__} MB`, async () => { const i = window.invito; window.invito = null; $('#app').hidden = true; await i?.prompt(); });
-  if (window.invito) invita(); addEventListener('invito', invita); addEventListener('appinstalled', () => { $('#app').hidden = true; });
+  const invita = () => scrivi('Installa come app', `Poi si apre senza riscaricare, anche senza connessione. Occupa circa ${__MB__} MB`, async () => { const i = window.invito; window.invito = null; $('#installa').hidden = true; await i?.prompt(); });
+  if (window.invito) invita(); addEventListener('invito', invita); addEventListener('appinstalled', () => { $('#installa').hidden = true; });
 }
 let corre = false;
 /** La scena è aperta: scarica con calma ciò che manca. Su rete cellulare aspetta un tocco. */
