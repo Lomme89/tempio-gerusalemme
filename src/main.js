@@ -307,7 +307,7 @@ function fotogramma(dt = .016, t = 0) {
   if (dopo.length && ++dopo.visti > 20) { dopo.visti = 0; dopo.shift()(); ferma = 0; }
   if (sonde.lavora(ferma > 3 ? 9 : 0)) ferma = Math.min(ferma, 6); if (rimbalzo?.lavora() || !rimbalzo?.attivo && nubi.lavora()) ferma = Math.min(ferma, 2);
   const adesso = performance.now(), passato = adesso - primaF; primaF = adesso; if (resa.conScala(ritmo.inizio(adesso, resa.n >= FERMI ? 0 : passato, muove))) ferma = 0;
-  resa.n = Math.min(resa.n, ferma); ferma++; persone.userData.seme.value = resa.n;
+  resa.n = Math.min(resa.n, ferma); ferma++; persone.userData.seme.value = resa.n ? resa.passi % 720 + 1 : 0; // avanza anche quando n è trattenuto dalle luci in calcolo, se no la grana si fissa in puntini
   if (resa.n && resa.n < FERMI) { const [, , r, a] = resa.tremolio(); lato1.set(-dirSole.z, 0, dirSole.x).normalize(); lato2.crossVectors(dirSole, lato1); sole.position.copy(soleBase).addScaledVector(lato1, Math.cos(a) * r * 1300).addScaledVector(lato2, Math.sin(a) * r * 1300); renderer.shadowMap.needsUpdate = true; }
   acque.mat.uniforms.t.value = t; acque.mat.uniforms.sole.value.copy(dirSole); acque.mat.uniforms.luceA.value.copy(sole.color).multiplyScalar(sole.intensity); acque.sacre.visible = tempio.gruppo.visible;
   fumo.aggiorna(t); tempio.fiamme.material.color.setRGB(9, 4.6, 1.5).multiplyScalar(.92 + .08 * Math.sin(t * 11) * Math.sin(t * 7.3));

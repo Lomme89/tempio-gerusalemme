@@ -2,6 +2,7 @@
 // Diciotto figure (tools/blender/persone.py), ognuna in due versioni: da vicino volto variabile, SSS e ciocche; da lontano ridotta.
 import { CORTE } from './reggia-pianta.js';
 import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js';
+import { LEGGERO } from './mezzo.js';
 import * as THREE from 'three';
 import { carica } from './modelli.js';
 import { Schiera, prepara, rifai } from './schiera.js';
@@ -13,7 +14,7 @@ import { quota } from './terreno.js';
 import { canale, vasche, distVasca } from './pianta.js';
 import { suoloTempio, istanze } from './tempio.js';
 import { CUBITO as C, GRANDE_CORTILE as G, Y_GRANDE_CORTILE as YG } from './geo.js';
-const VICINO = 12, MAXV = 3, base = import.meta.env.BASE_URL + 'modelli/persone/', SEDILE = .43, SEDUTI = ['seduto', 'vasaio', 'mercante'];
+const VICINO = LEGGERO ? 7 : 10, MAXV = 3, base = import.meta.env.BASE_URL + 'modelli/persone/', SEDILE = .43, SEDUTI = ['seduto', 'vasaio', 'mercante'];
 /** Chi lavora ha corpo e volto di un'altra figura: le ciocche sono le stesse, la pelle no (il suo atlante tiene solo le parti scoperte). Sono pochi: niente impostor, la versione media arriva a 150 m. */
 const VOLTO = { macinatrice: 'donna_b', tessitrice: 'donna_a', vasaio: 'seduto', mercante: 'anziano', pastore: 'uomo_b', guardia: 'uomo_c' };
 let seme = 77; const rnd = () => (seme = (seme * 16807) % 2147483647) / 2147483647, scegli = l => l[Math.floor(rnd() * l.length)];
@@ -83,7 +84,7 @@ function versi(geo) {
   geo.setAttribute('verso', new THREE.BufferAttribute(t, 3));
 }
 function peli(map, tinta) {
-  const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: .38, side: THREE.DoubleSide, roughness: .55, envMapIntensity: .5, name: 'pelo' }); m.color.setRGB(...tinta.map(v => v / .38)); // il foglio è grigio, luminosità media .38
+  const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: .38, alphaToCoverage: true, side: THREE.DoubleSide, roughness: .55, envMapIntensity: .5, name: 'pelo' }); m.color.setRGB(...tinta.map(v => v / .38)); // il foglio è grigio, luminosità media .38
   m.onBeforeCompile = s => { s.uniforms.semePelo = seme01; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 verso; varying vec3 vLungo;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvLungo = verso;\n#ifdef USE_INSTANCING\nvLungo = mat3( instanceMatrix ) * vLungo;\n#endif\nvLungo = normalMatrix * vLungo;`); s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + LOBI).replace('#include <lights_fragment_begin>', `lungo = normalize( vLungo + vec3( 1e-6 ) ); lungo = normalize( lungo - normal * dot( lungo, normal ) * .5 );
 { float l0 = sqrt( dot( texture2D( map, vMapUv ).rgb, vec3( .3, .59, .11 ) ) ), lm = sqrt( dot( texture2D( map, vMapUv, 4. ).rgb, vec3( .3, .59, .11 ) ) ); fili = clamp( ( l0 - lm ) / max( lm, .05 ), - 1., 1. ); } // ogni capello specchia a un'altezza un po' diversa
 dentro = vMapUv.x > .5 && vMapUv.y > .75 ? .5 : saturate( vColor.g * 1.1 ); { vec3 vv = normalize( vViewPosition ); falsa = normalize( mix( normalize( vv - lungo * dot( vv, lungo ) ), normal, .55 ) ); }\n#include <lights_fragment_begin>`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -91,7 +92,10 @@ dentro = vMapUv.x > .5 && vMapUv.y > .75 ? .5 : saturate( vColor.g * 1.1 ); { ve
 { // il cielo: un riflesso largo quanto il fascio di capelli, meno dove il folto lo copre
   vec3 C = clamp( material.diffuseContribution, vec3( .004 ), vec3( .95 ) ), env = getIBLRadiance( geometryViewDir, falsa, .5 ); reflectedLight.indirectSpecular = env * ( .012 + .10 * C ) * dentro * dentro * ( 1. + .5 * fili ); reflectedLight.indirectDiffuse *= mix( .45, 1.1, dentro ); }
 #endif`).replace('#include <common>', '#include <common>\nuniform float semePelo;').replace('#include <alphatest_fragment>', `float sogliaP = alphaTest; if ( semePelo > 0. ) sogliaP = mix( .04, .96, fract( 52.9829189 * fract( dot( gl_FragCoord.xy + 5.588238 * mod( semePelo, 64. ), vec2( .06711056, .00583715 ) ) ) + semePelo * .61803399 ) );
-if ( diffuseColor.a < sogliaP ) discard; diffuseColor.a = 1.;`); };
+if ( semePelo > 0. ) { if ( smoothstep( .06, .52, diffuseColor.a ) < sogliaP ) discard; /* corpo della ciocca pieno, sfumate solo le punte: se no la barba è trasparente */ diffuseColor.a = 1.; }
+else { // in movimento: bordo largo un punto sui campioni del multicampionamento; le riduzioni della trama assottigliano i capelli, qui si compensa (Golus)
+  vec2 tp = vMapUv * vec2( textureSize( map, 0 ) ), dx = dFdx( tp ), dy = dFdy( tp ); float a = diffuseColor.a * ( 1. + max( 0., .5 * log2( max( dot( dx, dx ), dot( dy, dy ) ) ) ) * .25 );
+  diffuseColor.a = saturate( ( a - sogliaP ) / max( fwidth( a ), 1e-4 ) + .5 ); if ( diffuseColor.a <= 0. ) discard; }`).replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); /* le normali escono sempre dalla testa: metà delle strisce è specchiata e si illuminava al contrario */ };
   m.customProgramCacheKey = () => 'pelo'; return m;
 }
 /** Spostamenti in 16 bit (passo 0,03 mm): metà memoria. */
@@ -102,7 +106,7 @@ function pelo(geo, cute, b) {
   const piani = (T, k, c) => { const a = new T(k * c), B = T.BYTES_PER_ELEMENT; for (let j = 0; j < c; j++) { let v = 0; for (let i = 0; i < k; i++) a[i * c + j] = v += b[o + i] + (B > 1 ? b[o + k + i] << 8 : 0); o += k * B; } return a; }, grezzi = k => b.subarray(o, o += k);
   const P = piani(Uint16Array, n, 3), N = piani(Int8Array, n, 3), U = piani(Uint16Array, n, 2), C = piani(Uint8Array, n, 1), F = grezzi(ns * 2), X = piani(Uint16Array, ni, 1), S = grezzi(np), pos = new Float32Array(n * 3), col = new Float32Array(n * 3), ind = []; let q = 0;
   for (let i = 0; i < n * 3; i++) { pos[i] = f(i % 3) + P[i] * sc; col[i] = C[Math.floor(i / 3)] / 255 * 1.6; }
-  for (let i = 0; i < ns; i++) { const r = F[i * 2], c = F[i * 2 + 1]; for (let y = 0; y < r - 1; y++) for (let x = 0; x < c - 1; x++) { const a = q + y * c + x; ind.push(a, a + 1, a + c, a + 1, a + c + 1, a + c); } q += r * c; } for (const i of X) ind.push(i);
+  for (let i = 0; i < ns; i++) { const r = F[i * 2], c = F[i * 2 + 1]; const py = r === 7 || LEGGERO && r === 5 ? 2 : 1, px = LEGGERO ? c - 1 : 1; for (let y = 0; y < r - 1; y += py) for (let x = 0; x < c - 1; x += px) { const a = q + y * c + x, b = q + Math.min(r - 1, y + py) * c + x; ind.push(a, a + px, b, a + px, b + px, b); } /* una riga sì e una no, solo nelle ciocche corte: quelle raccolte girano attorno alla testa e vi affonderebbero */ q += r * c; } for (const i of X) ind.push(i);
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3, true)); geo.setAttribute('uv', new THREE.BufferAttribute(U, 2, true)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(ind) : new Uint16Array(ind), 1)); geo.computeBoundingSphere();
   const t = [f(4), f(5), f(6)], tn = [.34, .20, .13].map((v, k) => Math.min(.95, Math.max(.10, t[k] * .8 / v))), K = cute.attributes.color, R = new Float32Array(np * 4); for (let i = 0; i < np; i++) { const a = K.getW(i); for (let k = 0; k < 3; k++) R[i * 4 + k] = a < .1 ? K.getComponent(i, k) : 1 - S[i] / 255 * .92 * (1 - tn[k]); R[i * 4 + 3] = a; } cute.setAttribute('color', new THREE.BufferAttribute(R, 4)); return t;
 }
@@ -197,7 +201,7 @@ export async function creaPersone(vie = [], quote = () => null, case_ = [], piaz
   const img = n => texturaViva('modelli/persone/' + n, { srgb: true, ripeti: false, aniso: 4 });
   await Promise.all(tipi.map(async t => {
     const [{ scene }, tp, tc, atl, eb, pb] = await Promise.all([carica('persone/' + t), img(t + '_pelle'), img('pelo'), atlanti(), dati(t + '.espr'), dati(t + '.pelo')]), q = l.filter(p => p.t === t), nodi = []; scene.traverse(o => { if (o.isMesh) nodi.push([o.name.replace(/_\d+$/, ''), o.geometry]); }); nodi.push(['pelo', new THREE.BufferGeometry()]); const nodo = n => nodi.find(q => q[0] === n)?.[1]; espressioni(nodo('pelle'), eb); correggi(nodo('pelle')); const tinta = pelo(nodo('pelo'), nodo('pelle'), pb); segui(nodo('pelo'), nodo('pelle')); sguardo(nodo('pelle')); occhi[t] = { o: nodo('pelle').userData.occhi, f: nodo('pelle').userData.fronte }; versi(nodo('pelo')); // una maglia con due materiali arriva in due pezzi con lo stesso nome
-    const cute = pelle({ map: tp }), crini = peli(tc, tinta), vic = [], lon = [], n = Math.min(MAXV, q.length); trama(piatto);
+    const viso = new THREE.MeshStandardMaterial({ map: tp, vertexColors: true, roughness: .62, name: 'viso' }), cute = pelle({ map: tp }), crini = peli(tc, tinta), vic = [], lon = [], n = Math.min(MAXV, q.length); trama(piatto);
     for (const p of q) p.m = new THREE.Matrix4().makeRotationY(p.r).scale(new THREE.Vector3(p.s, p.s, p.s)).setPosition(p.x, p.y, p.z);
     for (const [nome, geo] of nodi) { if (/_[lx]$/.test(nome)) continue;
       const lontano = nome.endsWith('_l'), tipo = nome.replace(/_[lv]$/, ''), mat = tipo === 'tunica' || tipo === 'mantello' ? panno : tipo === 'pelle' && !lontano ? cute : tipo === 'pelo' ? crini : piatto, i = new THREE.InstancedMesh(geo, mat, lontano ? q.length : n); i.castShadow = i.receiveShadow = true; i.name = nome; i.userData.tipo = tipo; i.frustumCulled = false;
@@ -207,7 +211,7 @@ export async function creaPersone(vie = [], quote = () => null, case_ = [], piaz
     const veste = (i, k, p) => { const u = i.userData.tipo, c = u === 'tunica' ? p.tun : u === 'mantello' ? p.man : u === 'pelle' ? new THREE.Color(p.k, p.k, p.k) : new THREE.Color(1, 1, 1); i.setColorAt(k, c); if (i.geometry.attributes.riga) { i.geometry.attributes.riga.setXYZW(k, ...(u === 'tunica' ? p.rigaT : p.riga)); i.geometry.attributes.riga.needsUpdate = true; } if (i.morphTexture) { i.setMorphAt(k, { morphTargetInfluences: [...p.v, ...p.espr ?? [0, 0, 0, 0]].slice(0, i.geometry.morphAttributes.position.length) }); if (i.geometry.attributes.mira && p.mira) { i.geometry.attributes.mira.setXYZ(k, ...p.mira); i.geometry.attributes.mira.needsUpdate = true; } i.morphTexture.needsUpdate = true; } };
     // Lontane: abiti con le loro righe fino a 45 m, poi sagome di un centinaio di triangoli
     const { mm, centri } = prepara(q, p => p.m, 1.1, .9), tinte = u => Float32Array.from(q.flatMap(p => (u === 'tunica' ? p.tun : u === 'mantello' ? p.man : u === 'pelle' ? new THREE.Color(p.k, p.k, p.k) : new THREE.Color(1, 1, 1)).toArray())), parti = f => nodi.filter(([n]) => n.endsWith(f)).map(([n, geo]) => { const u = n.replace(/_[lx]$/, ''), stoffa_ = f === '_l' && (u === 'tunica' || u === 'mantello'), lem = stoffa_ && (u === 'mantello' ? lembo(geo, VELO.has(t)) : [0, 0, 0]); if (!stoffa_ && u === 'mantello') lembo(geo, false);
-      return [geo, stoffa_ ? panno : piatto, { nome: n, colori: tinte(u), extra: stoffa_ ? { riga: [Float32Array.from(q.flatMap(p => u === 'tunica' ? p.rigaT : p.riga)), 4], lembo: [Float32Array.from(q.flatMap(() => lem)), 3] } : {} }]; });
+      return [geo, stoffa_ ? panno : f === '_l' && u === 'pelle' && geo.attributes.uv ? viso : piatto, { nome: n, colori: tinte(u), extra: stoffa_ ? { riga: [Float32Array.from(q.flatMap(p => u === 'tunica' ? p.rigaT : p.riga)), 4], lembo: [Float32Array.from(q.flatMap(() => lem)), 3] } : {} }]; });
     if (!VOLTO[t]) iscrivi('persone', t, vic.filter(i => i.userData.tipo && !/_l$/.test(i.name)).map(i => [i.geometry, i.material, { tunica: 1, mantello: 2, pelle: 3 }[i.userData.tipo] ?? 0]));
     // Nell'impostor le righe della stoffa, più sottili di un pixel, diventano la loro tinta media
     const media = (c, r) => r[3] > 0 ? c.clone().lerp(new THREE.Color(r[0], r[1], r[2]), .17) : c, sagoma = parte(atl, t, { colori: Float32Array.from(q.flatMap(p => media(p.tun, p.rigaT).toArray())), extra: { manto: [Float32Array.from(q.flatMap(p => media(p.man, p.riga).toArray())), 3], incarnato: [Float32Array.from(q.map(p => p.k)), 1] } }) ?? parti('_x');

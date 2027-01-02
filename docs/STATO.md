@@ -1,10 +1,11 @@
-# Stato al 1 gennaio 2027
+# Stato al 2 gennaio 2027
 
 Sito: https://lomme89.github.io/tempio-gerusalemme/ (si aggiorna a ogni push su `main`).
 
 ## Fatto
 - Occlusione ambientale e luce rimbalzata, occhi, shader dei capelli, ciocche sotto il velo.
-- `uomo_a` con capelli e barba di Tuftwork, 7,5 ms con 10 persone vicine (`scripts/costo-folla.mjs`).
+- Capelli e barbe nuovi per tutte le figure (`tools/blender/capelli.py`), espressioni calme, teste dei bambini e versioni a media distanza rifatte: vedi la fine di `STUDIO_RESA.md`.
+- Prima ancora: `uomo_a` con capelli e barba di Tuftwork, 7,5 ms con 10 persone vicine (`scripts/costo-folla.mjs`).
 - Pannello: pianta a tutta larghezza, numeri uguali su pianta ed elenco.
 
 - Braccia e mani rifatte su tutte le figure (`tools/blender/ossa.py`): la presa decide polso, gomito e spalla, le dita si chiudono a contatto. Per provarne una: i limiti superati compaiono con ` !` nel registro di `persone.py`.
@@ -20,10 +21,8 @@ Sito: https://lomme89.github.io/tempio-gerusalemme/ (si aggiorna a ogni push su 
 ## Da fare
 0. Palazzi: misurare i fotogrammi al secondo su una scheda grafica vera (provati solo con disegno via software) e rifare gli impostori se serve.
 0b. Misurare su un telefono vero il costo del pelo (6 gusci entro 7 m; 14 entro 11 m sul computer).
-1. Capelli e barba di Tuftwork per gli altri uomini, più lunga per anziano e sacerdoti.
-2. Attaccatura sulla fronte di `uomo_a`: ancora un po' netta.
 3. Ombre a blocchi da vicinissimo.
-4. Da ricontrollare dopo i capelli: notte, `?leggero`, stabilità in movimento (`scripts/prova-moto.mjs`). Mai provato su un telefono vero.
+4. Capelli e barbe nuovi: mai provati su un telefono vero.
 5. Chiedere agli autori di Tuftwork (plugin GPL) la licenza delle acconciature prodotte.
 
 ## Tuftwork: come si ripete

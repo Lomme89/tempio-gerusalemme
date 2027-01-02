@@ -229,4 +229,9 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - **Attaccatura** (`attaccatura`): peli sottili che si diradano verso la pelle, per non avere un taglio netto. Ai bambini è abbassata di uno o due centimetri.
 - **Frangia** (`FRANGIA`): corta e irregolare per bambino, `uomo_b` e guardia; poche ciocche aperte sulla riga per bambina, `donna_a` e tessitrice. Scelta nostra, non documentata.
 - **Teste dei bambini** (`RITOCCO` in `umani.py`): larghezza agli zigomi da 13,6 a 12,7 cm (bambino) e da 13,0 a 12,1 (bambina), fronte più bassa, sottogola tolto. Valori a occhio contro gli adulti: le tabelle di Farkas non erano raggiungibili.
-- Le figure oltre 12 m hanno ancora la vecchia sagoma dei capelli.
+- **Grana dei capelli**: la soglia casuale segue `resa.passi`, non `resa.n`. `n` resta fermo mentre si calcolano sonde, rimbalzo e nuvole, e la trama si fissava in puntini. Il corpo della ciocca è pieno, sfumano solo le punte, se no la barba è trasparente.
+- **In movimento**: bordo largo un punto sui campioni del multicampionamento (alpha to coverage, [Golus](https://bgolus.medium.com/anti-aliased-alpha-test-the-esoteric-alpha-to-coverage-8b177335ae4f) [ricerca, solo riassunto]).
+- **Ciocche specchiate**: le normali escono sempre dalla testa (`faceDirection` a 1): prima metà barba era illuminata al contrario.
+- **Figure fra 10 e 42 m** (7 sui telefoni): `comprimi-modelli.mjs` le ricava da stoffa vicina, viso con la sua trama e ciocche scelte da `.pelo`. Prima una tunica aveva un centinaio di triangoli. Le strisce di `.espr` e `.pelo` vanno quindi rigenerate prima dei modelli. Oltre 42 m restano le vedute di prima: lì un centimetro è meno di mezzo punto.
+- **Stoffa**: `tools/blender/stira.py` distende sui GLB di `asset/modelli/persone` i triangoli ripiegati dalla vita alle spalle e chiude i buchini; poi `comprimi-modelli.mjs persone` e `togli_pelo.py`.
+- **Costo** (disegno via software, 11 persone vicine, versione leggera, stesso punto): persone 1,31 milioni di triangoli nella versione del 1 gennaio, circa 0,8 adesso; circa 290 ms contro 250 a fotogramma. Da rimisurare su una scheda vera.

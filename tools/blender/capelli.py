@@ -210,7 +210,7 @@ def fai(n):
         q = ra[tp == t]
         if not len(q): return np.zeros(len(T.v))
         d, _ = cKDTree(q).query(T.v, 3); return forza * ss(r1, r0, d.mean(1)) * T.te
-    cuf = np.maximum(ombra(0, .012, .004, .92), ombra(1, .010, .003, .50)); ed = T.z['facce']; ed = np.concatenate([ed[ed[:, 3] >= 0][:, [i, (i + 1) % 4]] for i in range(4)]); 
+    cuf = np.maximum(ombra(0, .012, .004, .92), ombra(1, .010, .003, .86)); ed = T.z['facce']; ed = np.concatenate([ed[ed[:, 3] >= 0][:, [i, (i + 1) % 4]] for i in range(4)]); 
     for _ in range(2): s = np.zeros(len(cuf)); k = np.zeros(len(cuf)); np.add.at(s, ed[:, 0], cuf[ed[:, 1]]); np.add.at(s, ed[:, 1], cuf[ed[:, 0]]); np.add.at(k, ed[:, 0], 1); np.add.at(k, ed[:, 1], 1); cuf = .5 * cuf + .5 * s / np.maximum(k, 1)
     gira = lambda q: np.c_[q[:, 0], q[:, 2], -q[:, 1]]; g = np.fromfile(os.path.join(B, n + '.f32'), 'f4').reshape(-1, 4); cg = cuf[cKDTree(gira(T.z['v'])).query(g[:, :3])[1]] * (g[:, 3] > .1)
     p = gira(T.fuori(p)); no = gira(no @ T.R.T); mi = p.min(0); sc = (p.max(0) - mi).max(); pq = np.round((p - mi) / sc * 65535).astype('<u2'); fo = np.array(P.forma, 'u1'); cod = P.cod[3] + ns; tin = T.z['tinta']; tin = tin * (1 - .42 * ss(.12, .40, tin.mean())) # i grigi, non bianchi

@@ -205,3 +205,7 @@ Modulo `src/reggia.js`, pianta in `src/reggia-pianta.js`, arredi in `tools/blend
 - Letto, sedie, tavole, cofani, lucerne, drappi e tappeti: illustrativi, ispirati agli avori e ai bronzi levantini. Il pannello dietro il trono non è descritto.
 - I due pianerottoli della scalinata e le quattro vie che portano ai palazzi: servono a collegare edifici che la cartina lascia senza accesso.
 - Le stanze sopra la Casa della Foresta e i corpi di servizio si vedono solo da fuori.
+
+## Capelli e barbe (tecnica)
+- Strisce a strati, dalla base alle ciocche sciolte: [80.lv](https://80.lv/articles/tips-tricks-on-hair-for-games/).
+- Bordi: [Golus, alpha to coverage](https://bgolus.medium.com/anti-aliased-alpha-test-the-esoteric-alpha-to-coverage-8b177335ae4f) (letta solo l'introduzione) e [Wyman e McGuire, Hashed Alpha Testing](https://research.nvidia.com/sites/default/files/pubs/2017-02_Hashed-Alpha-Testing/Wyman2017Hashed.pdf).
