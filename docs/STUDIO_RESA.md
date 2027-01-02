@@ -198,3 +198,4 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - **Nomi**: cartellino, gambo e un punto piantato sul luogo.
 - **Chromium**: un foglio del tutto opaco largo quanto la scena faceva ritagliare male il canvas (grigio in alto, visto con il disegno via software). `opacity: .999` lo evita.
 - La condizione "schermo stretto" è in `mezzo.js` e, uguale, in `stile.css`.
+- **Colori**: fondo di cedro scuro, scritte color lino, oro per le azioni, cremisi per ciò che è scelto (materiali di 1Re 6:15-22 e 2Cr 3:14; le tinte esatte sono una scelta nostra). Contrasto delle scritte sempre oltre 6 a 1.
