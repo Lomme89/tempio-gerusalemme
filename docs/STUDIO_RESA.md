@@ -220,3 +220,11 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - Per rifarle: `ESPR=1` con `persone.py`, poi `espressioni.py` con i vertici `pelle` letti dal sito.
 - **Guance e occhi storti, la causa:** MPFB cercava i parametri col nome abbreviato e rendeva il primo file che cominciava così: a sinistra «decr», a destra «incr». Differenza fra i due lati fino a 10 mm sulle guance e 4,7 mm attorno agli occhi; ora al massimo 0,5 e 1,6 mm (`parametro` e `raddrizza` in `umani.py`). Anche la variazione `zigomi` nei GLB era storta.
 - I GLB non sono stati rifatti: la correzione sta nei file `.espr` (serie `base` e `zigomi`) e si applica al caricamento, fino a dove vale la figura vicina. **Se si rifanno i GLB con `persone.py`, la serie `base` va tolta**, perché il corpo nasce già diritto.
+
+## Capelli, barbe e teste dei bambini
+- **Uomini e ragazzo:** le strisce fatte con Tuftwork su `uomo_a` trapiantate su ogni testa (stessa maglia, quindi ogni striscia segue la pelle su cui nasce). Lunghezze in `CHIOMA`, barba da `FIG`.
+- **Donne:** riga in mezzo e capelli raccolti sulla nuca, sempre sotto il velo. **Bambina:** treccia appoggiata alla tunica. Scelta nostra, non documentata. Strisce a strati, peluria corta all'attaccatura (pratica comune nei giochi [ricerca, solo riassunto]).
+- **Sopracciglia** a peli singoli; solo ciglia superiori: quelle inferiori facevano una riga di trucco.
+- **Come si rifà:** `persone.py` con `ESPR=1`, `espressioni.py`, `capelli.py`; il foglio con `foglio_pelo.py` (poi KTX2 ETC1S, 2048 e 256, `asset/capelli/foglio.png`). Nei GLB il pelo non c'è più (`togli_pelo.py`); i vecchi `asset/modelli/persone/*_pelo.webp` non servono.
+- **Teste dei bambini** (`RITOCCO` in `umani.py`): larghezza agli zigomi da 13,6 a 12,7 cm (bambino) e da 13,0 a 12,1 (bambina), fronte più bassa, sottogola tolto. Valori a occhio contro gli adulti: le tabelle di Farkas non erano raggiungibili.
+- Le figure oltre 12 m hanno ancora la vecchia sagoma dei capelli.

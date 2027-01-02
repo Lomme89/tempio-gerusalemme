@@ -45,6 +45,20 @@ def parametro(TS, f, su, vecchio=False):
     if vecchio: return (su and TS.target_full_path(f)) or TS.target_full_path(f + ('-incr' if su else '-decr'))
     if su and f in INVERTITI: su = False
     q = TS.target_full_path(f + ('-incr' if su else '-decr')); return q or TS.target_full_path(f)
+# Bambini: la testa di MPFB a quell'età è larga quanto quella di un adulto, con fronte alta e sottogola pieno. Qui si stringe e si alleggerisce (nomi esatti, senza INVERTITI)
+RITOCCO = {
+ 'bambino': {'head/head-round': -9, 'head/head-oval': .55, 'head/head-scale-horiz': -.45, 'forehead/forehead-scale-vert': -.55, 'neck/neck-double': -.6, 'neck/neck-scale-horiz': -.35, 'cheek/cheek-volume': -.35, 'chin/chin-width': -.25, 'chin/chin-prominent': .25},
+ 'bambina': {'head/head-scale-horiz': -.35, 'forehead/forehead-scale-vert': -.75, 'neck/neck-double': -.5, 'cheek/cheek-volume': -.25, 'chin/chin-width': -.2, 'chin/chin-prominent': .2},
+}
+def ritocca(b, TS, nome):
+    for t, v in RITOCCO.get(nome, {}).items():
+        sez, n = t.split('/')
+        if v == -9: # toglie un lineamento di partenza
+            for q in b.data.shape_keys.key_blocks:
+                if n in q.name: q.value = 0
+            continue
+        for l in (('l-', 'r-') if sez in ('cheek', 'eyes', 'ears') else ('',)):
+            q = TS.target_full_path(l + n + ('-incr' if v > 0 else '-decr')) or TS.target_full_path(l + n); TS.load_target(b, q, weight=abs(v), name='r_' + l + n)
 def raddrizza(b, p): # guance, mascella e bocca pari, guance non gonfie, labbra quasi neutre
     for q in b.data.shape_keys.key_blocks:
         if q.name.startswith(('a_cheek', 'a_jaw', 'a_mouth')) or 'cheek-volume-incr' in q.name: q.value = 0
@@ -66,7 +80,7 @@ def crea(nome, vecchio=False):
         for i, q in enumerate(nomi):
             for r, w in (('caucasian', cauc), ('african', p['afr']), ('asian', p['asi'])): TS.load_target(b, os.path.join(rad, 'expression', 'units', r, q + '.target.gz'), weight=v * w * (.88 if i else 1), name=f'e_{r[:2]}_{q}')
     for n, v in p.get('a', {}).items(): TS.load_target(b, os.path.join(rad, 'asym', f'asym-{n}.target.gz'), weight=v * .55, name='a_' + n)
-    if not vecchio: raddrizza(b, p)
+    if not vecchio: raddrizza(b, p); ritocca(b, TS, nome)
     pezzi = {}
     def asset(tipo, cart, n):
         d = os.path.join(D, cart, n); f = next(os.path.join(d, x) for x in os.listdir(d) if x.endswith('.mhclo')); o = HS.add_mhclo_asset(f, b, asset_type=tipo, subdiv_levels=0, material_type='MAKESKIN'); return o
