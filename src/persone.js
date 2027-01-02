@@ -93,6 +93,8 @@ dentro = vMapUv.x > .5 && vMapUv.y > .75 ? .5 : saturate( vColor.g * 1.1 ); { ve
 if ( diffuseColor.a < sogliaP ) discard; diffuseColor.a = 1.;`); };
   m.customProgramCacheKey = () => 'pelo'; return m;
 }
+/** Spostamenti in 16 bit (passo 0,03 mm): metà memoria. */
+const corto = a => new THREE.BufferAttribute(Int16Array.from(a, v => Math.round(Math.max(-1, Math.min(1, v)) * 32767)), 3, true);
 // Le variazioni del volto valgono anche per barba e capelli: ogni punto prende quella della pelle più vicina
 function segui(pelo, cute) {
   const P = pelo.attributes.position, Q = cute.attributes.position, M = cute.morphAttributes.position, L = .02, G = new Map(), k = (x, y, z) => x * 73856093 ^ y * 19349663 ^ z * 83492791, f = v => Math.floor(v / L); let top = 0; for (let i = 0; i < Q.count; i++) top = Math.max(top, Q.getY(i));
@@ -100,18 +102,49 @@ function segui(pelo, cute) {
   const D = M.map(() => new Float32Array(P.count * 3));
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = f(x), b = f(y), c = f(z); let d = .0009, n = -1; for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) for (let w = -1; w < 2; w++) for (const q of G.get(k(a + u, b + v, c + w)) ?? []) { const e = (Q.getX(q) - x) ** 2 + (Q.getY(q) - y) ** 2 + (Q.getZ(q) - z) ** 2; if (e < d) { d = e; n = q; } }
     if (n >= 0) M.forEach((m, j) => { D[j][i * 3] = m.getX(n); D[j][i * 3 + 1] = m.getY(n); D[j][i * 3 + 2] = m.getZ(n); }); }
-  pelo.morphAttributes.position = D.map(a => new THREE.BufferAttribute(a, 3)); pelo.morphTargetsRelative = true;
+  pelo.morphAttributes.position = D.map(corto); pelo.morphTargetsRelative = true;
+}
+// Il viso non ha un colore solo: fronte più gialla, guance, naso e orecchie più rossi (sangue vicino alla pelle), attorno agli occhi più scuro, mento più freddo.
+// In più, in `occhio.x` della pelle: quanto luccica (labbra, naso, fronte)
+function tinte(geo, [a, b], avanti, dir) {
+  const P = geo.attributes.position, C = geo.attributes.color, N = new Float32Array(P.count * 4), lato = b.clone().sub(a), e = lato.length() / 2, x = lato.normalize(), y = new THREE.Vector3().crossVectors(avanti, x).normalize(), z = new THREE.Vector3().crossVectors(x, y), m = a.clone().lerp(b, .5), v = new THREE.Vector3(), g = (u, w, r) => Math.exp(-(u * u + w * w) / (r * r));
+  for (let i = 0; i < P.count; i++) { const t = C.getW(i), c = [C.getX(i), C.getY(i), C.getZ(i)]; if (t > .1) { v.fromBufferAttribute(P, i).sub(m); const X = Math.abs(v.dot(x)) / e, Y = v.dot(y) / e, Z = v.dot(z) / e; if (Math.hypot(X, Y, Z) < 5.5) {
+      const f = Z > -1.2 ? 1 : 0, gu = g(X - 1.45, Y + 1.25, .75) * f, na = g(X, Y + 1.35, .5) * (Z > 0 ? 1 : 0), fr = Math.min(1, Math.max(0, (Y - .7) / .7)) * f, oc = g(X - 1, Y + .12, .62) * f, me = Math.min(1, Math.max(0, (-Y - 2.7) / .8)) * f, or = t < .75 ? 1 : 0, ro = Math.min(1, gu + na * 1.1 + or * .9);
+      c[0] *= 1 + .05 * ro + .02 * fr - .06 * oc - .04 * me; c[1] *= 1 - .09 * ro + .01 * fr - .10 * oc; c[2] *= 1 - .10 * ro - .07 * fr - .06 * oc + .03 * me; dir[i * 3] = Math.min(1, g(X / 1.9, (Y + 2.3) / .75, .55) * f + na * .55 + fr * .25); } } N.set([...c, t], i * 4); }
+  geo.setAttribute('color', new THREE.BufferAttribute(N, 4));
+}
+// Espressioni (tools/blender/espressioni.py): si aggiungono alle cinque variazioni dei lineamenti, con le loro normali, così la guancia sollevata prende luce
+function espressioni(geo, b) {
+  const d = new DataView(b), n = d.getUint32(0, true), ix = new Uint16Array(b, 20, n), q = new Int8Array(b, 20 + (n + n % 2) * 2, n * 12), P = geo.attributes.position, M = geo.morphAttributes.position, I = geo.index, K = P.count, nodo = new Map(), sal = new Uint32Array(K);
+  for (let i = 0; i < K; i++) { const k = `${P.getX(i).toFixed(5)},${P.getY(i).toFixed(5)},${P.getZ(i).toFixed(5)}`; sal[i] = nodo.get(k) ?? (nodo.set(k, i), i); } // i vertici doppi delle cuciture contano come uno
+  const base = new Float32Array(K * 3); for (let i = 0; i < K; i++) { base[i * 3] = P.getX(i); base[i * 3 + 1] = P.getY(i); base[i * 3 + 2] = P.getZ(i); }
+  const tocca = new Uint8Array(K); for (let i = 0; i < n; i++) tocca[sal[ix[i]]] = 1; const tri = []; for (let i = 0; i < I.count; i += 3) { const t = [sal[I.getX(i)], sal[I.getX(i + 1)], sal[I.getX(i + 2)]]; if (tocca[t[0]] || tocca[t[1]] || tocca[t[2]]) tri.push(t); }
+  const normali = p => { const o = new Float32Array(K * 3); for (const [a, b, c] of tri) { const ux = p[b * 3] - p[a * 3], uy = p[b * 3 + 1] - p[a * 3 + 1], uz = p[b * 3 + 2] - p[a * 3 + 2], wx = p[c * 3] - p[a * 3], wy = p[c * 3 + 1] - p[a * 3 + 1], wz = p[c * 3 + 2] - p[a * 3 + 2], x = uy * wz - uz * wy, y = uz * wx - ux * wz, z = ux * wy - uy * wx; for (const v of [a, b, c]) { o[v * 3] += x; o[v * 3 + 1] += y; o[v * 3 + 2] += z; } } for (let i = 0; i < K * 3; i += 3) { const l = Math.hypot(o[i], o[i + 1], o[i + 2]) || 1; o[i] /= l; o[i + 1] /= l; o[i + 2] /= l; } return o; }, n0 = normali(base), zero = corto(new Float32Array(K * 3)), MN = M.map(() => zero);
+  for (let e = 0; e < 4; e++) { const s = d.getFloat32(4 + e * 4, true) / 127, D = new Float32Array(K * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) D[ix[i] * 3 + k] = q[i * 12 + e * 3 + k] * s; const p = base.map((v, i) => v + D[i]), n1 = normali(p), dn = new Float32Array(K * 3); for (let i = 0; i < n; i++) { const a = ix[i], c = sal[a]; for (let k = 0; k < 3; k++) dn[a * 3 + k] = n1[c * 3 + k] - n0[c * 3 + k]; } M.push(corto(D)); MN.push(corto(dn)); }
+  geo.morphAttributes.normal = MN;
+}
+/** Chi parla ha le labbra appena dischiuse: il modello non ha denti né lingua. Dove guarda e che faccia fa ciascuno, una volta per tutte: chi ha qualcuno davanti lo guarda negli occhi (uno parla, gli altri ascoltano), chi lavora guarda le mani, gli altri un punto qualunque. */
+function animo(l, occhi) {
+  const r = (() => { let s = 4711; return () => (s = (s * 16807) % 2147483647) / 2147483647; })(), O = new THREE.Vector3(), Z = new THREE.Vector3(), D = new THREE.Vector3(), chi = l.map(p => { const o = occhi[p.t]; return o && { p, o: O.copy(o.o).applyMatrix4(p.m).clone(), f: Z.copy(o.f).transformDirection(p.m).clone() }; }).filter(Boolean), parla = new Set(), lim = THREE.MathUtils.clamp;
+  for (const a of chi) { const { p, o, f } = a, bimbo = /bamb/.test(p.t), lavora = ['macinatrice', 'tessitrice', 'vasaio'].includes(p.t), giro = Math.atan2(f.x, f.z), alza = Math.asin(lim(f.y, -1, 1)); let c = null, m = 3.4;
+    if (!lavora) for (const b of chi) { if (b === a) continue; D.copy(b.o).sub(o); const d = D.length(), g = Math.atan2(Math.sin(Math.atan2(D.x, D.z) - giro), Math.cos(Math.atan2(D.x, D.z) - giro)); if (d < m && d > .4 && Math.abs(g) < 1.05) { m = d; c = { b, g, su: Math.asin(lim(D.y / d, -1, 1)) - alza }; } }
+    let g, su, v; if (c) { g = c.g; su = c.su; v = .032 / m; } else if (lavora) { g = (r() - .5) * .16; su = -.16 - r() * .1; v = .045; } else { g = (r() + r() - 1) * .42; su = -.05 + (r() - .5) * .16; v = .004; }
+    g = lim(g, -.40, .40); su = lim(su, -.30, .22); p.mira = [g, su, v]; p.con = c?.b.p;
+    let sor = r() * .28, par = 0, fro = (r() - .55) * .7, pal = .02 + r() * .17; if (c && !parla.has(c.b.p) && r() < .6) { parla.add(p); par = .13 + r() * .13; sor += r() * .3; } else if (c) { sor += r() * .55; fro += r() * .35; }
+    if (bimbo) { sor = sor * .3 + r() * .14; par *= .6; fro = r() * .5; pal -= .05; } if (lavora) { fro = -.35 - r() * .35; sor *= .5; pal += .05; } if (p.t === 'guardia') { sor *= .15; par *= .5; fro = -.45 * r() - .15; } if (/^sac/.test(p.t)) sor *= .6; if (/anziano|donna_c|seduto/.test(p.t)) pal += .06;
+    p.espr = [Math.min(sor, /donna_b/.test(p.t) ? .3 : .55), par, fro, lim(pal - su * 1.5, -.25, .95)]; } // la palpebra segue lo sguardo in basso e in alto
 }
 // Occhi: per ogni punto la direzione dal centro del bulbo e l'asse dello sguardo; pelle.js ne ricava la cornea
 function sguardo(geo) {
-  const P = geo.attributes.position, C = geo.attributes.color, dir = new Float32Array(P.count * 3), asse = new Float32Array(P.count * 3), tutti = []; for (let i = 0; i < P.count; i++) if (C.getW(i) < .1) tutti.push([P.getX(i), P.getY(i), P.getZ(i), i]);
+  const P = geo.attributes.position, C = geo.attributes.color, dir = new Float32Array(P.count * 3), asse = new Float32Array(P.count * 3), bulbo = new Float32Array(P.count), centri = [], tutti = []; for (let i = 0; i < P.count; i++) if (C.getW(i) < .1) tutti.push([P.getX(i), P.getY(i), P.getZ(i), i]);
   const mx = tutti.reduce((a, q) => a + q[0], 0) / tutti.length, assi = [];
   for (const l of [-1, 1]) { const q = tutti.filter(p => (p[0] - mx) * l > 0), m = [0, 1, 2].map(k => q.reduce((a, p) => a + p[k], 0) / q.length); let buoni = q, c = m, r = 0;
     for (let giro = 0; giro < 4; giro++) { // sfera ai minimi quadrati, poi senza i punti incavati dell'iride
       const N = new THREE.Matrix4(), e = Array.from({ length: 4 }, () => [0, 0, 0, 0]), t = [0, 0, 0, 0]; for (const p of buoni) { const v = [(p[0] - m[0]) * 100, (p[1] - m[1]) * 100, (p[2] - m[2]) * 100, 1], h = v[0] ** 2 + v[1] ** 2 + v[2] ** 2; for (let i = 0; i < 4; i++) { t[i] += v[i] * h; for (let j = 0; j < 4; j++) e[i][j] += v[i] * v[j]; } }
       const s = new THREE.Vector4(...t).applyMatrix4(N.set(...e.flat()).invert()); c = [s.x / 200 + m[0], s.y / 200 + m[1], s.z / 200 + m[2]]; r = Math.sqrt(s.w + (s.x ** 2 + s.y ** 2 + s.z ** 2) / 4) / 100; buoni = q.filter(p => Math.abs(Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) - r) < r * .06); if (buoni.length < 20) buoni = q; }
     const a = new THREE.Vector3(m[0] - c[0], m[1] - c[1], m[2] - c[2]).normalize(); assi.push([a, r, buoni.length, q.length]); // gli anelli sono fitti attorno alla pupilla
-    for (const p of q) { const d = new THREE.Vector3(p[0] - c[0], p[1] - c[1], p[2] - c[2]).normalize(); d.toArray(dir, p[3] * 3); a.toArray(asse, p[3] * 3); } }
+    for (const p of q) { const d = new THREE.Vector3(p[0] - c[0], p[1] - c[1], p[2] - c[2]); bulbo[p[3]] = l * d.length(); d.normalize(); d.toArray(dir, p[3] * 3); a.toArray(asse, p[3] * 3); } centri.push(c); }
+  tinte(geo, centri.map(c => new THREE.Vector3(...c)), assi[0][0].clone().add(assi[1][0]).normalize(), dir); geo.setAttribute('bulbo', new THREE.BufferAttribute(bulbo, 1)); geo.userData.occhi = new THREE.Vector3(...centri[0]).lerp(new THREE.Vector3(...centri[1]), .5); geo.userData.fronte = assi[0][0].clone().add(assi[1][0]).normalize();
   geo.setAttribute('occhio', new THREE.BufferAttribute(dir, 3)); geo.setAttribute('asse', new THREE.BufferAttribute(asse, 3)); geo.userData.assi = assi;
 }
 function elenco(vie, piazze, cortili, pascoli) {
@@ -144,18 +177,18 @@ function appoggia(l, quote, case_) {
   for (const p of l) { if (p.t.startsWith('sac')) continue; p.y = quote(p.x, p.z, p.y + 1.2) ?? p.y; p.via = inv.some(([x, z, m]) => Math.abs(x - p.x) < 6 && Math.abs(z - p.z) < 6 && (v.set(p.x, p.y, p.z).applyMatrix4(m), Math.abs(v.x) < 3.85 && v.z > -4 && v.z < 3.6)); }
 }
 export async function creaPersone(vie = [], quote = () => null, case_ = [], piazze = [], cortili = [], pascoli = []) {
-  const g = new THREE.Group(), tutti = elenco(vie, piazze, cortili, pascoli); appoggia(tutti, quote, case_); const l = tutti.filter(p => !p.via), tipi = [...new Set(l.map(p => p.t))], panno = stoffa(), piatto = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide, name: 'cose' }), Z = new THREE.Matrix4().makeScale(0, 0, 0), gruppi = [];
+  const g = new THREE.Group(), tutti = elenco(vie, piazze, cortili, pascoli); appoggia(tutti, quote, case_); const l = tutti.filter(p => !p.via), tipi = [...new Set(l.map(p => p.t))], panno = stoffa(), piatto = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide, name: 'cose' }), gruppi = [], occhi = {};
   const img = n => texturaViva('modelli/persone/' + n, { srgb: true, ripeti: false, aniso: 4 });
   await Promise.all(tipi.map(async t => {
-    const [{ scene }, tp, tc, atl] = await Promise.all([carica('persone/' + t), img(t + '_pelle'), img((VOLTO[t] ?? t) + '_pelo'), atlanti()]), q = l.filter(p => p.t === t), nodi = []; scene.traverse(o => { if (o.isMesh) nodi.push([o.name.replace(/_\d+$/, ''), o.geometry]); }); const nodo = n => nodi.find(q => q[0] === n)?.[1]; segui(nodo('pelo'), nodo('pelle')); sguardo(nodo('pelle')); versi(nodo('pelo')); // una maglia con due materiali arriva in due pezzi con lo stesso nome
+    const [{ scene }, tp, tc, atl, eb] = await Promise.all([carica('persone/' + t), img(t + '_pelle'), img((VOLTO[t] ?? t) + '_pelo'), atlanti(), fetch(base + t + '.espr').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)]), q = l.filter(p => p.t === t), nodi = []; scene.traverse(o => { if (o.isMesh) nodi.push([o.name.replace(/_\d+$/, ''), o.geometry]); }); const nodo = n => nodi.find(q => q[0] === n)?.[1]; if (eb) espressioni(nodo('pelle'), eb); segui(nodo('pelo'), nodo('pelle')); sguardo(nodo('pelle')); occhi[t] = { o: nodo('pelle').userData.occhi, f: nodo('pelle').userData.fronte }; versi(nodo('pelo')); // una maglia con due materiali arriva in due pezzi con lo stesso nome
     const cute = pelle({ map: tp }), pelo = peli(tc), vic = [], lon = [], n = Math.min(MAXV, q.length); trama(piatto);
     for (const p of q) p.m = new THREE.Matrix4().makeRotationY(p.r).scale(new THREE.Vector3(p.s, p.s, p.s)).setPosition(p.x, p.y, p.z);
     for (const [nome, geo] of nodi) { if (/_[lx]$/.test(nome)) continue;
       const lontano = nome.endsWith('_l'), tipo = nome.replace(/_[lv]$/, ''), mat = tipo === 'tunica' || tipo === 'mantello' ? panno : tipo === 'pelle' && !lontano ? cute : tipo === 'pelo' ? pelo : piatto, i = new THREE.InstancedMesh(geo, mat, lontano ? q.length : n); i.castShadow = i.receiveShadow = true; i.name = nome; i.userData.tipo = tipo; i.frustumCulled = false;
-      if (mat === panno) { geo.setAttribute('riga', new THREE.InstancedBufferAttribute(new Float32Array(i.count * 4), 4)); geo.setAttribute('lembo', new THREE.InstancedBufferAttribute(new Float32Array(i.count * 3).map((_, k) => (tipo === 'mantello' ? lembo(geo, VELO.has(t)) : [0, 0, 0])[k % 3]), 3)); } i.setColorAt(0, new THREE.Color(1, 1, 1)); if (geo.morphAttributes.position) i.setMorphAt(0, { morphTargetInfluences: [0, 0, 0, 0, 0] });
+      if (mat === panno) { geo.setAttribute('riga', new THREE.InstancedBufferAttribute(new Float32Array(i.count * 4), 4)); geo.setAttribute('lembo', new THREE.InstancedBufferAttribute(new Float32Array(i.count * 3).map((_, k) => (tipo === 'mantello' ? lembo(geo, VELO.has(t)) : [0, 0, 0])[k % 3]), 3)); } i.setColorAt(0, new THREE.Color(1, 1, 1)); if (geo.morphAttributes.position) i.setMorphAt(0, { morphTargetInfluences: geo.morphAttributes.position.map(() => 0) }); if (tipo === 'pelle' && !lontano) geo.setAttribute('mira', new THREE.InstancedBufferAttribute(new Float32Array(i.count * 3), 3));
       vic.push(i); g.add(i);
     }
-    const veste = (i, k, p) => { const u = i.userData.tipo, c = u === 'tunica' ? p.tun : u === 'mantello' ? p.man : u === 'pelle' ? new THREE.Color(p.k, p.k, p.k) : new THREE.Color(1, 1, 1); i.setColorAt(k, c); if (i.geometry.attributes.riga) { i.geometry.attributes.riga.setXYZW(k, ...(u === 'tunica' ? p.rigaT : p.riga)); i.geometry.attributes.riga.needsUpdate = true; } if (i.morphTexture) { i.setMorphAt(k, { morphTargetInfluences: p.v }); i.morphTexture.needsUpdate = true; } };
+    const veste = (i, k, p) => { const u = i.userData.tipo, c = u === 'tunica' ? p.tun : u === 'mantello' ? p.man : u === 'pelle' ? new THREE.Color(p.k, p.k, p.k) : new THREE.Color(1, 1, 1); i.setColorAt(k, c); if (i.geometry.attributes.riga) { i.geometry.attributes.riga.setXYZW(k, ...(u === 'tunica' ? p.rigaT : p.riga)); i.geometry.attributes.riga.needsUpdate = true; } if (i.morphTexture) { i.setMorphAt(k, { morphTargetInfluences: [...p.v, ...p.espr ?? [0, 0, 0, 0]].slice(0, i.geometry.morphAttributes.position.length) }); if (i.geometry.attributes.mira && p.mira) { i.geometry.attributes.mira.setXYZ(k, ...p.mira); i.geometry.attributes.mira.needsUpdate = true; } i.morphTexture.needsUpdate = true; } };
     // Lontane: abiti con le loro righe fino a 45 m, poi sagome di un centinaio di triangoli
     const { mm, centri } = prepara(q, p => p.m, 1.1, .9), tinte = u => Float32Array.from(q.flatMap(p => (u === 'tunica' ? p.tun : u === 'mantello' ? p.man : u === 'pelle' ? new THREE.Color(p.k, p.k, p.k) : new THREE.Color(1, 1, 1)).toArray())), parti = f => nodi.filter(([n]) => n.endsWith(f)).map(([n, geo]) => { const u = n.replace(/_[lx]$/, ''), stoffa_ = f === '_l' && (u === 'tunica' || u === 'mantello'), lem = stoffa_ && (u === 'mantello' ? lembo(geo, VELO.has(t)) : [0, 0, 0]); if (!stoffa_ && u === 'mantello') lembo(geo, false);
       return [geo, stoffa_ ? panno : piatto, { nome: n, colori: tinte(u), extra: stoffa_ ? { riga: [Float32Array.from(q.flatMap(p => u === 'tunica' ? p.rigaT : p.riga)), 4], lembo: [Float32Array.from(q.flatMap(() => lem)), 3] } : {} }]; });
@@ -165,6 +198,7 @@ export async function creaPersone(vie = [], quote = () => null, case_ = [], piaz
     lon.push(new Schiera(g, { mm, centri, gradi: [{ fino: atl.sfere[t] ? 42 : VOLTO[t] ? 150 : 60, parti: parti('_l') }, { fino: 900, parti: sagoma }] })); for (const i of vic) { i.count = 0; i.visible = false; } gruppi.push({ q, vic, lon, veste, dentro: '' });
     if (SEDUTI.includes(t)) { const s = istanze(new THREE.BoxGeometry(.52, SEDILE, .4).translate(0, SEDILE / 2, -.06), M.casa, q.map(p => p.m)); g.add(s); }
   }));
+  animo(l, occhi);
   g.userData.aggiorna = c => { // le figure entro 15 m passano alla versione completa
     let cambia = false;
     for (const u of gruppi) {

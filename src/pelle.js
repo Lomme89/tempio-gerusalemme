@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 const C = THREE.ShaderChunk;
 const PARS = /* glsl */`
-uniform float sss, rilievo; uniform vec3 raggio; varying float vTipo; varying vec3 vOcchio, vAsse; vec3 nIride; float iride = 0.; vec3 solePieno, normaleLiscia; float curvaP;
+uniform float sss, rilievo; uniform vec3 raggio; varying float vTipo; varying vec3 vOcchio, vAsse; varying float vLucido; vec3 nIride; float iride = 0.; vec3 solePieno, normaleLiscia; float curvaP;
 vec3 pelleDiffusa( vec3 n, vec3 l ) { // irradianza di una gaussiana sferica, per canale (Hill)
   vec3 r; float mu = dot( n, l );
   for ( int i = 0; i < 3; i ++ ) {
@@ -31,8 +31,10 @@ export function pelle(extra = {}) {
   m.userData.sss = { value: 1 }; m.userData.rilievo = { value: .0011 }; m.userData.raggio = { value: new THREE.Vector3(.012, .0042, .0024) };
   m.onBeforeCompile = s => {
     s.uniforms.sss = m.userData.sss; s.uniforms.rilievo = m.userData.rilievo; s.uniforms.raggio = m.userData.raggio;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTipo; attribute vec3 occhio, asse; varying vec3 vOcchio, vAsse;').replace('#include <color_vertex>', `#include <color_vertex>
-vTipo = color.a; vOcchio = occhio; vAsse = asse;
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying float vTipo; attribute vec3 occhio, asse, mira; attribute float bulbo; varying vec3 vOcchio, vAsse; varying float vLucido;
+vec3 volge( vec3 v ) { float g = mira.x - sign( bulbo ) * mira.z, a = cos( mira.y ), b = sin( mira.y ), c = cos( g ), d = sin( g ); v.yz = vec2( a * v.y + b * v.z, a * v.z - b * v.y ); v.xz = vec2( c * v.x + d * v.z, c * v.z - d * v.x ); return v; } // lo sguardo: il bulbo gira attorno al suo centro, e i due occhi convergono su ciò che guardano`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif ( bulbo != 0. ) transformed += ( volge( occhio ) - occhio ) * abs( bulbo );').replace('#include <color_vertex>', `#include <color_vertex>
+vTipo = color.a; vOcchio = occhio; vAsse = asse; vLucido = 0.; if ( bulbo != 0. ) { vOcchio = volge( occhio ); vAsse = volge( asse ); } else { vLucido = occhio.x; vOcchio = vAsse = vec3( 0. ); }
 #ifdef USE_INSTANCING
 vOcchio = mat3( instanceMatrix ) * vOcchio; vAsse = mat3( instanceMatrix ) * vAsse;
 #endif
@@ -41,7 +43,7 @@ vOcchio = normalMatrix * vOcchio; vAsse = normalMatrix * vAsse;`);
     if (luci === C.lights_fragment_begin) throw new Error('pelle: chunk delle luci cambiato');
     if (!C.lights_physical_pars_fragment.includes('diffuseContribution')) throw new Error('pelle: materiale fisico cambiato');
     s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + PARS)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( .07, roughnessFactor, smoothstep( .1, .4, vTipo ) );')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( .07, roughnessFactor - .15 * vLucido, smoothstep( .1, .4, vTipo ) );')
       .replace('#include <normal_fragment_maps>', `normaleLiscia = normalize( vNormal ) * ( gl_FrontFacing ? 1. : - 1. );
         curvaP = clamp( length( fwidth( normaleLiscia ) ) / max( length( fwidth( vViewPosition ) ), 1e-6 ), 9., 22. );\n#include <normal_fragment_maps>
         #ifdef USE_MAP
@@ -55,7 +57,8 @@ vOcchio = normalMatrix * vOcchio; vAsse = normalMatrix * vAsse;`);
         // quel guscio: qui se ne ricostruisce la normale. L'iride sotto è una conca, quindi si accende dalla parte opposta alla luce
         nIride = normal;
         if ( vTipo < .1 && dot( vAsse, vAsse ) > 1e-6 ) { vec3 b = normalize( vOcchio ), g = normalize( vAsse ), f = b - g * dot( b, g ); float se = length( f ); iride = dot( b, g ) > 0. ? 1. - smoothstep( .46, .56, se ) : 0.;
-          vec3 k = f * min( 1.54, .93 / max( se, 1e-4 ) ); normal = normalize( mix( b, k + g * sqrt( max( 1. - dot( k, k ), .02 ) ), iride ) ); nIride = normalize( mix( b, g - f * .9, iride ) ); diffuseColor.rgb *= 1. + .45 * iride; }`)
+          vec3 k = f * min( 1.54, .93 / max( se, 1e-4 ) ); normal = normalize( mix( b, k + g * sqrt( max( 1. - dot( k, k ), .02 ) ), iride ) ); nIride = normalize( mix( b, g - f * .9, iride ) ); // Il bianco dell'occhio non è bianco: rosato verso gli angoli, in ombra sotto la palpebra. Attorno all'iride un bordo scuro e morbido
+          vec3 su = normalize( viewMatrix[ 1 ].xyz ); float alto = smoothstep( .10, .62, dot( f, su ) ), angolo = smoothstep( .45, .95, se ); diffuseColor.rgb *= mix( mix( vec3( .80, .75, .71 ), vec3( .66, .50, .45 ), angolo ), vec3( 1.45 ), iride ) * ( 1. - .42 * alto ) * ( 1. - .5 * smoothstep( .40, .49, se ) * ( 1. - smoothstep( .50, .60, se ) ) * step( 0., dot( b, g ) ) ); }`)
       .replace('#include <lights_fragment_begin>', luci)
       // Punto di luce: il chiarore del cielo dalla parte del sole. La mappa d'ombra (oltre 1 cm per punto) non distingue la palpebra e lo spegnerebbe;
       // segue la luce ambiente del posto, quindi in casa e di notte si smorza da sé
@@ -65,7 +68,7 @@ vOcchio = normalMatrix * vOcchio; vAsse = normalMatrix * vAsse;`);
           #if NUM_DIR_LIGHTS > 0
             vec3 ls = cross( su, g ); t += ls * clamp( dot( directionalLights[ 0 ].direction, ls ) * 2., - 1., 1. ) * .13;
           #endif
-          t -= g * dot( t, g ); reflectedLight.indirectSpecular += irradiance * RECIPROCAL_PI * 1.6 * ( 1. - smoothstep( .045, .085, length( b - g * dot( b, g ) - t ) ) ) * iride; }`);
+          t -= g * dot( t, g ); reflectedLight.indirectSpecular += irradiance * RECIPROCAL_PI * 1.15 * ( 1. - smoothstep( .030, .080, length( b - g * dot( b, g ) - t ) ) ) * iride; }`);
   };
   m.customProgramCacheKey = () => 'pelle'; return m;
 }

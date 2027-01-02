@@ -209,3 +209,11 @@ Tutte in `src/invecchia.js`, spente da `?leggero`.
 - **Aria vera** (Hillaire, EGSR 2020 [ricerca, solo riassunto]; coefficienti dal metodo): sotto i 19° di sole subentra al cielo di three, sotto gli 8° lo sostituisce. Ne escono da soli arco rosso, ombra della terra e fascia rosa opposta, e nuvole alte ancora accese quando a terra il sole è già sceso.
 - **Aggiustamenti a occhio**: forza del cielo al calare del sole (`FORZA`, per l'adattamento dell'occhio), riporto al blu del crepuscolo, polvere 0,7 al mattino e 1,5 la sera.
 - **Luna**: piena piatta, senza bordo scuro; mari e crateri chiari alle loro coordinate (a memoria, non riverificate), nord verso la stella polare; arancio e schiacciata all'orizzonte. Disco di un terzo più grande del vero; sole circa il doppio del vero.
+
+## Volti più vivi
+- **Che cosa fa sembrare vivo un volto fermo:** soprattutto gli occhi, poi la bocca (Looser e Wheatley 2010 [ricerca, solo riassunto]); un volto con un'espressione più di uno neutro (Bowling e Banissy 2017 [ricerca, solo riassunto]).
+- **Sguardo** (`animo` in `persone.js`): chi ha qualcuno davanti entro 3,4 m lo guarda negli occhi, chi lavora guarda le mani. Il bulbo gira nello shader, i due occhi convergono, le palpebre seguono.
+- **Espressioni** (`ESPR` in `tools/blender/persone.py`, unite da `espressioni.py`, file `.espr`): sorriso con gli occhi (AU12 + AU6), chi parla, sopracciglia, palpebre; asimmetriche. Labbra solo dischiuse: il modello non ha denti né lingua.
+- **Occhi:** bianco rosato verso gli angoli, ombra della palpebra, bordo scuro dell'iride, punto di luce più piccolo.
+- **Pelle:** fronte più gialla, guance, naso e orecchie più rossi, mento più freddo (zone dei ritrattisti; Gurney avverte di non prenderle per regola [ricerca, solo riassunto]). Valori a occhio.
+- Per rifarle: `ESPR=1` con `persone.py`, poi `espressioni.py` con i vertici `pelle` letti dal sito.

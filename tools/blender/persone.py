@@ -423,6 +423,17 @@ def tuft(nome, finale, f, L=.02):
     o = ogg('pelo', vs, fs); vi = np.empty(len(o.data.loops), int); o.data.loops.foreach_get('vertex_index', vi); uv = np.array(uv); rb = np.concatenate([np.full(G.shape[0] * G.shape[1], b) for G, _, b in pezzi]); U_ = np.empty_like(uv)
     for q, m in (('ciocche', ~rb), ('barba', rb)): U_[m] = np.array(nel(q, [uv[m]])[0])
     o.data.uv_layers.new(name='UVMap').data.foreach_set('uv', U_[vi].ravel()); colora(o, np.array(cs)); o.data.normals_split_custom_set_from_vertices([tuple(q) for q in nn]); print('  Tuftwork:', len(pezzi), 'strisce,', len(fs) * 2, 'triangoli'); return o, np.array(dove)
+# Espressioni, separate dai lineamenti: unità dei muscoli di MPFB, mai uguali a destra e a sinistra. Con ESPR=1 si calcolano solo queste, sullo stesso corpo in posa (scripts/espressioni.mjs le unisce)
+ESPR = dict(sorride={'mouth-corner-puller': 1., 'mouth-elevation': .12, 'eye-left-slit': .62, 'eye-right-slit': .48, 'eyebrows-left-down': .10}, parla={'mouth-open': .42, 'mouth-part-later': .30, 'eyebrows-left-up': .42, 'eyebrows-right-up': .30}, fronte={'eyebrows-left-inner-up': .95, 'eyebrows-right-inner-up': .75, 'mouth-depression': .15}, palpebre={'eye-left-closure': .60, 'eye-right-closure': .60})
+def espressioni(b, p, v0):
+    _, TS, _ = U.servizi(); rad = os.path.dirname(os.path.dirname(TS.target_full_path('nose-hump-incr'))); cauc = 1 - p['afr'] - p['asi']; out = {}
+    for n, d in ESPR.items():
+        nuove = []
+        for q, w in d.items():
+            for z, m in (('caucasian', cauc), ('african', p['afr']), ('asian', p['asi'])): TS.load_target(b, os.path.join(rad, 'expression', 'units', z, q + '.target.gz'), weight=w * m, name='x_' + z[:2] + q); nuove.append(b.data.shape_keys.key_blocks[-1])
+        out[n] = valuta(b)[1] - v0
+        for q in nuove: q.value = 0
+    return out
 def fai(nome):
     t0 = time.time()
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
@@ -438,6 +449,10 @@ def fai(nome):
                 fn = l + q; fn = fn if TS.target_full_path(fn) else fn + ('-incr' if w > 0 else '-decr'); TS.load_target(b, TS.target_full_path(fn), weight=abs(w), name='tmp' + fn); nuove.append(b.data.shape_keys.key_blocks[-1])
         delta0[n] = valuta(b)[1] - v0
         for q in nuove: q.value = 0
+    solo_espr = bool(os.environ.get('ESPR')); dE = espressioni(b, p, v0) if solo_espr else None
+    if solo_espr:
+        for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+        sk.busto(v0, f); _, mani = gesto(nome, sk); sk.braccia(mani); q = sk.posa(v0, W, 1); dz = np.array([0, 0, q[:, 2].min()]); fin = q - dz; np.savez_compressed(os.path.join(OUT, nome + '_espr.npz'), v=fin, **{n: (sk.posa(v0 + d, W, 1) - dz - fin).astype('f4') for n, d in dE.items()}); print('FATTO', nome, {n: round(float(np.abs(d).max()) * 1000, 1) for n, d in dE.items()}, round(time.time() - t0, 1), 's'); return
     pelle_im = U.pelle_mista(D_, p, os.path.join(OUT, nome + '_mista.jpg'), 2048)
     pelle_im = PV.proietta(viso, v0, f, uvf, pelle_im); IRIDE = dict(uomo_a=1, uomo_b=0, uomo_c=3, anziano=5, donna_a=1, donna_b=2, donna_c=5, bambino=0, bambina=1, seduto=0, sacerdote_1=1, sacerdote_2=4)[viso]; occhio_f = bpy.data.images.load(os.path.join(os.path.abspath(PV.QUI), f'occhio_{IRIDE}.png'))
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
