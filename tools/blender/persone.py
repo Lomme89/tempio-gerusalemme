@@ -423,37 +423,42 @@ def tuft(nome, finale, f, L=.02):
     o = ogg('pelo', vs, fs); vi = np.empty(len(o.data.loops), int); o.data.loops.foreach_get('vertex_index', vi); uv = np.array(uv); rb = np.concatenate([np.full(G.shape[0] * G.shape[1], b) for G, _, b in pezzi]); U_ = np.empty_like(uv)
     for q, m in (('ciocche', ~rb), ('barba', rb)): U_[m] = np.array(nel(q, [uv[m]])[0])
     o.data.uv_layers.new(name='UVMap').data.foreach_set('uv', U_[vi].ravel()); colora(o, np.array(cs)); o.data.normals_split_custom_set_from_vertices([tuple(q) for q in nn]); print('  Tuftwork:', len(pezzi), 'strisce,', len(fs) * 2, 'triangoli'); return o, np.array(dove)
-# Espressioni, separate dai lineamenti: unità dei muscoli di MPFB, simmetriche: le asimmetrie ci sono già nei lineamenti, sommarne altre dà un ghigno. Con ESPR=1 si calcolano solo queste, sullo stesso corpo in posa (scripts/espressioni.mjs le unisce)
+# Espressioni, separate dai lineamenti: unità dei muscoli di MPFB, simmetriche: le asimmetrie ci sono già nei lineamenti, sommarne altre dà un ghigno. Con ESPR=1 si calcolano solo queste, sullo stesso corpo in posa (espressioni.py le unisce)
 ESPR = dict(sorride={'mouth-corner-puller': 1., 'eye-left-slit': .45, 'eye-right-slit': .45}, parla={'mouth-open': .42, 'eyebrows-left-up': .25, 'eyebrows-right-up': .25}, fronte={'eyebrows-left-inner-up': .85, 'eyebrows-right-inner-up': .85}, palpebre={'eye-left-closure': .60, 'eye-right-closure': .60})
-def espressioni(b, p, v0):
+def espressioni(b, p, v1):
     _, TS, _ = U.servizi(); rad = os.path.dirname(os.path.dirname(TS.target_full_path('nose-hump-incr'))); cauc = 1 - p['afr'] - p['asi']; out = {}
     for n, d in ESPR.items():
         nuove = []
         for q, w in d.items():
             for z, m in (('caucasian', cauc), ('african', p['afr']), ('asian', p['asi'])): TS.load_target(b, os.path.join(rad, 'expression', 'units', z, q + '.target.gz'), weight=w * m, name='x_' + z[:2] + q); nuove.append(b.data.shape_keys.key_blocks[-1])
-        if n == 'sorride' and 'cheek-2-l' in p.get('a', {}): TS.load_target(b, os.path.join(rad, 'asym', 'asym-cheek-2-l.target.gz'), weight=.8, name='x_guancia'); nuove.append(b.data.shape_keys.key_blocks[-1]) # donna_b sta sempre sotto zero (QUIETE in src/persone.js): così la guancia sporgente rientra
+        out[n] = valuta(b)[1] - v1
+        for q in nuove: q.value = 0
+    return out
+def lineamenti(b, TS, v0): # variabili da persona a persona: spostamenti a riposo
+    out = {}
+    for n, d in CHIAVI.items():
+        nuove = []
+        for t, w in d.items():
+            sez, q = t.split('/')
+            for l in (('l-', 'r-') if sez == 'cheek' else ('',)): TS.load_target(b, U.parametro(TS, l + q, w > 0), weight=abs(w), name='tmp' + l + q); nuove.append(b.data.shape_keys.key_blocks[-1])
         out[n] = valuta(b)[1] - v0
         for q in nuove: q.value = 0
     return out
 def fai(nome):
     t0 = time.time()
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-    fig = dict(FIG[nome]); s = fig['s']; sc.frame_set(1); rng = np.random.default_rng(sum(map(ord, nome))); viso = fig.get('volto', nome); b, PZ, D_, p = U.crea(viso); HS, TS, _ = U.servizi(); arm = HS.add_builtin_rig(b, 'game_engine', import_weights=True) or b.parent
+    fig = dict(FIG[nome]); s = fig['s']; sc.frame_set(1); rng = np.random.default_rng(sum(map(ord, nome))); viso = fig.get('volto', nome); b, PZ, D_, p = U.crea(viso, vecchio=bool(os.environ.get('ESPR'))); HS, TS, _ = U.servizi(); arm = HS.add_builtin_rig(b, 'game_engine', import_weights=True) or b.parent
     me, v0 = valuta(b); f = [tuple(q.vertices) for q in me.polygons]; ul = me.uv_layers[0].data; uvf = [[ul[i].uv[:] for i in q.loop_indices] for q in me.polygons]; k = fig['k'] = v0[:, 2].max() / 1.69; ck = k ** .5
     sk = Schel({q.name: (np.array(q.head_local), np.array(q.tail_local)) for q in arm.data.bones}, fig); W = sk.pesi([[(q.group, q.weight) for q in x.groups] for x in me.vertices], {q.index: q.name for q in b.vertex_groups}); parti = {n: estrai(o) for n, o in PZ.items() if n != 'baffi'}; occhio = bpy.data.images.load(os.path.join(D_, 'eyes/materials/brown_eye.png'))
-    delta0 = {} # lineamenti variabili da persona a persona: spostamenti a riposo
-    for n, d in CHIAVI.items():
-        nuove = []
-        for t, w in d.items():
-            sez, q = t.split('/')
-            for l in (('l-', 'r-') if sez == 'cheek' else ('',)):
-                fn = l + q; fn = fn if TS.target_full_path(fn) else fn + ('-incr' if w > 0 else '-decr'); TS.load_target(b, TS.target_full_path(fn), weight=abs(w), name='tmp' + fn); nuove.append(b.data.shape_keys.key_blocks[-1])
-        delta0[n] = valuta(b)[1] - v0
-        for q in nuove: q.value = 0
-    solo_espr = bool(os.environ.get('ESPR')); dE = espressioni(b, p, v0) if solo_espr else None
-    if solo_espr:
+    solo_espr = bool(os.environ.get('ESPR'))
+    if solo_espr: # si parte dal corpo dei GLB pubblicati (v0) e si misura quanto se ne discosta quello giusto
+        oc0 = estrai(PZ['occhi'])[0]
         for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-        sk.busto(v0, f); _, mani = gesto(nome, sk); sk.braccia(mani); q = sk.posa(v0, W, 1); dz = np.array([0, 0, q[:, 2].min()]); fin = q - dz; np.savez_compressed(os.path.join(OUT, nome + '_espr.npz'), v=fin, **{n: (sk.posa(v0 + d, W, 1) - dz - fin).astype('f4') for n, d in dE.items()}); print('FATTO', nome, {n: round(float(np.abs(d).max()) * 1000, 1) for n, d in dE.items()}, round(time.time() - t0, 1), 's'); return
+        b, PZ, _, p = U.crea(viso); v1 = valuta(b)[1]; oc1 = estrai(PZ['occhi'])[0]; dE = {'base': v1 - v0, **espressioni(b, p, v1), 'zigomi': lineamenti(b, TS, v1)['zigomi']}
+        for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+        sk.busto(v0, f); _, mani = gesto(nome, sk); sk.braccia(mani); q = sk.posa(v0, W, 1); dz = np.array([0, 0, q[:, 2].min()]); fin = q - dz; te = lambda u: (u - sk.c['testa']) @ sk.R['testa'].T + sk.T['testa'] - dz
+        np.savez_compressed(os.path.join(OUT, nome + '_espr.npz'), v=fin, occhi=te(oc0), occhi_base=(te(oc1) - te(oc0)).astype('f4'), **{n: (sk.posa(v0 + d, W, 1) - dz - fin).astype('f4') for n, d in dE.items()}); print('FATTO', nome, {n: round(float(np.abs(d).max()) * 1000, 1) for n, d in dE.items()}, 'occhi', round(float(np.abs(oc1 - oc0).max()) * 1000, 1), round(time.time() - t0, 1), 's'); return
+    delta0 = lineamenti(b, TS, v0)
     pelle_im = U.pelle_mista(D_, p, os.path.join(OUT, nome + '_mista.jpg'), 2048)
     pelle_im = PV.proietta(viso, v0, f, uvf, pelle_im); IRIDE = dict(uomo_a=1, uomo_b=0, uomo_c=3, anziano=5, donna_a=1, donna_b=2, donna_c=5, bambino=0, bambina=1, seduto=0, sacerdote_1=1, sacerdote_2=4)[viso]; occhio_f = bpy.data.images.load(os.path.join(os.path.abspath(PV.QUI), f'occhio_{IRIDE}.png'))
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)

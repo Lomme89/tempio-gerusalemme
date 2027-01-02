@@ -39,16 +39,26 @@ P = {
  'sacerdote_2': dict(sesso=1, eta=.80, musc=.50, peso=.58, alt=.50, afr=.20, asi=.05, scuro=.38, pelle='old_%s_male', capelli='short01', barba='grinsegold_beard_sigmund_wip', ciglia='eyelashes02', sop='eyebrow008', tinta=(.27, .25, .23), e={'eye-slit': .10, 'eyebrows-inner-up': .30, 'mouth-corner-puller': .28},
    a={'eye-4-l': .45, 'nose-3-l': .4, 'mouth-2-l': .35}, t={'nose/nose-volume': .3, 'nose/nose-hump': .5, 'head/head-square': .4, 'chin/chin-width': .3}),
 }
-def crea(nome):
+INVERTITI = ('mouth-scale-horiz', 'nose-flaring', 'nose-hump', 'nose-scale-vert', 'nose-volume', 'nose-width3', 'head-fat', 'head-scale-vert') # parametri che per errore erano al contrario ma uguali sui due lati: l'aspetto approvato è quello, restano così
+def parametro(TS, f, su, vecchio=False):
+    """File di un parametro. Il nome va chiesto intero: abbreviato, MPFB rende il primo file che comincia così, e a sinistra usciva «decr» e a destra «incr» (una guancia gonfia e una vuota, un occhio grande e uno piccolo). vecchio=True rifà quell'errore, serve solo a riconoscere i vertici dei modelli già pubblicati."""
+    if vecchio: return (su and TS.target_full_path(f)) or TS.target_full_path(f + ('-incr' if su else '-decr'))
+    if su and f in INVERTITI: su = False
+    q = TS.target_full_path(f + ('-incr' if su else '-decr')); return q or TS.target_full_path(f)
+def raddrizza(b, p): # guance, mascella e bocca pari, guance non gonfie, labbra quasi neutre
+    for q in b.data.shape_keys.key_blocks:
+        if q.name.startswith(('a_cheek', 'a_jaw', 'a_mouth')) or 'cheek-volume-incr' in q.name: q.value = 0
+        elif q.name.startswith(('a_nose', 'a_eye', 'a_brown')): q.value *= .4
+        elif 'mouth-corner-puller' in q.name: q.value *= min(1, .10 / p['e']['mouth-corner-puller'])
+def crea(nome, vecchio=False):
     HS, TS, LS = servizi(); p = P[nome]; D = LS.get_user_data(); D = str(D); cauc = 1 - p['afr'] - p['asi']
     b = HS.create_human(macro_detail_dict=dict(gender=p['sesso'], age=p['eta'], muscle=p['musc'], weight=p['peso'], proportions=.55, height=p['alt'], cupsize=.4, firmness=.5, race=dict(asian=p['asi'], caucasian=cauc, african=p['afr'])))
     b.name = 'corpo'
-    for t, v in {'eyes/eye-scale': .42, 'eyes/eye-height2': .45, **p['t']}.items(): # gli occhi di base sono più piccoli del vero
+    for t, v in {'eyes/eye-scale': .42 if vecchio else .25, 'eyes/eye-height2': .45 if vecchio else .05, **p['t']}.items(): # gli occhi di base sono più piccoli del vero
         sez, n = t.split('/'); coppia = sez in ('cheek', 'eyes', 'ears')
         for l in (('l-', 'r-') if coppia else ('',)):
-            f = l + n; base = [f] if v > 0 and TS.target_full_path(f) else [f + ('-incr' if v > 0 else '-decr')]
-            q = TS.target_full_path(base[0])
-            if not q: print('  parametro assente', base[0]); continue
+            q = parametro(TS, l + n, v > 0, vecchio)
+            if not q: print('  parametro assente', l + n); continue
             TS.load_target(b, q, weight=min(abs(v) * 1.35, 1))
     rad = os.path.dirname(os.path.dirname(TS.target_full_path('nose-hump-incr'))) # espressione (unità dei muscoli, mediate fra le tre morfologie) e asimmetrie
     for n, v in p.get('e', {}).items():
@@ -56,6 +66,7 @@ def crea(nome):
         for i, q in enumerate(nomi):
             for r, w in (('caucasian', cauc), ('african', p['afr']), ('asian', p['asi'])): TS.load_target(b, os.path.join(rad, 'expression', 'units', r, q + '.target.gz'), weight=v * w * (.88 if i else 1), name=f'e_{r[:2]}_{q}')
     for n, v in p.get('a', {}).items(): TS.load_target(b, os.path.join(rad, 'asym', f'asym-{n}.target.gz'), weight=v * .55, name='a_' + n)
+    if not vecchio: raddrizza(b, p)
     pezzi = {}
     def asset(tipo, cart, n):
         d = os.path.join(D, cart, n); f = next(os.path.join(d, x) for x in os.listdir(d) if x.endswith('.mhclo')); o = HS.add_mhclo_asset(f, b, asset_type=tipo, subdiv_levels=0, material_type='MAKESKIN'); return o
